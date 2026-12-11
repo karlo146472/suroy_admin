@@ -1,9 +1,9 @@
-import { Heart, Pencil, Route } from 'lucide-react'
+import { Heart, Route } from 'lucide-react'
 import type { UserRecord } from '../../lib/users'
 import { StatCard, StatusBadge, type BadgeTone } from '../ui'
 
 const roleTone: Record<UserRecord['role'], BadgeTone> = {
-  'Tourism Administrator': 'info',
+  Admin: 'info',
   Traveler: 'neutral',
 }
 
@@ -29,10 +29,9 @@ const initials = (name: string) =>
 
 interface UserDetailsProps {
   user: UserRecord
-  onEdit: () => void
 }
 
-export default function UserDetails({ user, onEdit }: UserDetailsProps) {
+export default function UserDetails({ user }: UserDetailsProps) {
   return (
     <div className="details">
       <div className="details__head">
@@ -43,9 +42,6 @@ export default function UserDetails({ user, onEdit }: UserDetailsProps) {
           <strong className="details__name">{user.name}</strong>
           <span className="details__email">{user.email}</span>
         </div>
-        <button type="button" className="btn btn--small" onClick={onEdit}>
-          <Pencil size={14} /> Edit
-        </button>
       </div>
 
       <dl className="details__list">

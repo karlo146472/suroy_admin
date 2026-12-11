@@ -1,11 +1,9 @@
 import { supabase } from './supabase'
 
-/** Changes the signed-in administrator's own display name (allowed by the "update own profile" rule). */
-export async function updateOwnName(userId: string, name: string): Promise<void> {
-  // Asking for the row back matters: when a policy blocks the change, Supabase returns no error and no rows.
-  const { data, error } = await supabase.from('profiles').update({ name: name.trim() }).eq('id', userId).select('id')
+/** Changes the signed-in administrator's own display name through Supabase Auth. */
+export async function updateOwnName(name: string): Promise<void> {
+  const { error } = await supabase.auth.updateUser({ data: { full_name: name.trim() } })
   if (error) throw error
-  if (!data || data.length === 0) throw new Error('Your profile could not be updated.')
 }
 
 export type PasswordChangeResult = { ok: true } | { ok: false; reason: 'wrong-password' | 'failed'; message: string }

@@ -6,7 +6,7 @@ export interface RouteFormValues {
   transportType: string
   fareMin: string
   fareMax: string
-  /** Free text, e.g. "25-40 minutes". */
+  /** Estimated minutes as text, blank if unknown. */
   duration: string
   instructions: string
 }
@@ -27,8 +27,8 @@ export function valuesFromRecord(record: RouteRecord): RouteFormValues {
   return {
     destinationId: record.destinationId === null ? '' : String(record.destinationId),
     transportType: record.transportType,
-    fareMin: String(record.fareMin),
-    fareMax: String(record.fareMax),
+    fareMin: record.fareMin === null ? '' : String(record.fareMin),
+    fareMax: record.fareMax === null ? '' : String(record.fareMax),
     duration: record.duration,
     instructions: record.instructions,
   }
@@ -41,8 +41,8 @@ export function inputFromValues(values: RouteFormValues): RouteInput {
     destinationId: Number(values.destinationId),
     transportType: values.transportType,
     // The traveler's own car is free: no fare is asked for, and it is stored as 0.
-    fareMin: free ? 0 : Number(values.fareMin),
-    fareMax: free ? 0 : Number(values.fareMax),
+    fareMin: free ? 0 : values.fareMin.trim() ? Number(values.fareMin) : null,
+    fareMax: free ? 0 : values.fareMax.trim() ? Number(values.fareMax) : null,
     duration: values.duration.trim(),
     instructions: values.instructions.trim(),
   }
@@ -154,26 +154,23 @@ export function validateRoute(
   // A personal car is free, so there is no fare to check.
   if (!isFreeTransport(values.transportType)) {
     const min = parseNumber(values.fareMin)
-    if (values.fareMin.trim() === '') errors.fareMin = 'Enter the minimum fare.'
-    else if (Number.isNaN(min)) errors.fareMin = 'Minimum fare must be a number.'
+    if (values.fareMin.trim() && !Number.isFinite(min)) errors.fareMin = 'Minimum fare must be a number.'
     else if (min < 0) errors.fareMin = 'Fare cannot be negative.'
     else if (min > 10000) errors.fareMin = 'Fare looks too high.'
 
     const max = parseNumber(values.fareMax)
-    if (values.fareMax.trim() === '') errors.fareMax = 'Enter the maximum fare.'
-    else if (Number.isNaN(max)) errors.fareMax = 'Maximum fare must be a number.'
+    if (values.fareMax.trim() && !Number.isFinite(max)) errors.fareMax = 'Maximum fare must be a number.'
     else if (max < 0) errors.fareMax = 'Fare cannot be negative.'
     else if (max > 10000) errors.fareMax = 'Fare looks too high.'
     else if (!errors.fareMin && max < min) errors.fareMax = 'Maximum fare cannot be lower than the minimum.'
   }
 
   const duration = values.duration.trim()
-  if (!duration) errors.duration = 'Enter the estimated travel time, e.g. 25-40 minutes.'
-  else if (duration.length > 60) errors.duration = 'Keep this to 60 characters or fewer.'
+  if (duration && (!/^\d+$/.test(duration) || Number(duration) < 1 || Number(duration) > 2147483647))
+    errors.duration = 'Enter the travel time as a positive whole number of minutes.'
 
   const instructions = values.instructions.trim()
-  if (!instructions) errors.instructions = 'Enter the route instructions.'
-  else if (instructions.length < 10) errors.instructions = 'Instructions must be at least 10 characters.'
+  if (instructions && instructions.length < 10) errors.instructions = 'Instructions must be at least 10 characters.'
   else if (instructions.length > 1000) errors.instructions = 'Instructions must be 1000 characters or fewer.'
 
   return errors

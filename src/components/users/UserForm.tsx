@@ -66,7 +66,7 @@ export default function UserForm({ initialValues, name, email, onSubmit, formId,
         hint={
           protectLastAdmin
             ? 'The only administrator, so the role is locked in until another administrator exists.'
-            : values.role === 'Tourism Administrator'
+            : values.role === 'Admin'
               ? 'Only administrators can change roles. Administrators can manage all content and users.'
               : 'Only administrators can change roles.'
         }

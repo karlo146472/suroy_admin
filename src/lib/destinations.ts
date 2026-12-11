@@ -1,9 +1,6 @@
-import { EXPENSE_TYPES, type DestinationRecord, type ExpenseType } from './destinationTypes'
+import type { DestinationRecord } from './destinationTypes'
 import { removeDestinationImage, uploadDestinationImage } from './destinationImages'
 import { supabase } from './supabase'
-
-// Reads and writes the same tables the mobile app uses. Writes only succeed for a signed-in
-// "Tourism Administrator" because of the row-level security policies in supabase/schema.sql.
 
 interface DestinationRow {
   destination_id: number
@@ -17,20 +14,19 @@ interface DestinationRow {
   longitude: string | number | null
   featured: boolean
   image_url: string | null
-  destination_categories: { categories: { category_name: string } | null }[]
+  categories: { category_name: string } | null
   destination_activities: { activities: { activity_name: string } | null }[]
-  destination_facilities: { facilities: { facility_name: string } | null }[]
-  destination_expenses: { expense_type: string | null; estimated_amount: string | number | null; description: string | null }[]
+  destination_expenses: { expense_type: string | null; estimated_amount_php: string | number | null; charge_basis: 'per_person' | 'per_group' | null; description: string | null }[]
 }
 
 const isName = (name: string | undefined): name is string => Boolean(name)
 
 // PostgREST sends Postgres `numeric` columns as strings, so the numbers are converted here.
-function toRecord(row: DestinationRow): DestinationRecord {
+function toRecord(row: DestinationRow, facilities: string[]): DestinationRecord {
   return {
     id: row.destination_id,
     name: row.name,
-    category: row.destination_categories[0]?.categories?.category_name ?? 'Uncategorized',
+    category: row.categories?.category_name ?? 'Uncategorized',
     barangay: row.barangay ?? '',
     entranceFee: Number(row.entrance_fee ?? 0),
     operatingHours: row.operating_hours ?? '',
@@ -40,37 +36,73 @@ function toRecord(row: DestinationRow): DestinationRecord {
     description: row.description ?? '',
     imageUrl: row.image_url ?? undefined,
     expenses: row.destination_expenses.map((expense) => ({
-      // An unknown or missing type (for example one typed by hand in the database) is shown as "Other".
-      type: (EXPENSE_TYPES as readonly string[]).includes(expense.expense_type ?? '') ? (expense.expense_type as ExpenseType) : 'Other',
-      amount: Number(expense.estimated_amount ?? 0),
+      type: expense.expense_type ?? 'Other',
+      amount: expense.estimated_amount_php === null ? null : Number(expense.estimated_amount_php),
+      chargeBasis: expense.charge_basis,
       description: expense.description ?? '',
     })),
     contactInformation: row.contact_information ?? undefined,
     activities: row.destination_activities.map((link) => link.activities?.activity_name).filter(isName),
-    facilities: row.destination_facilities.map((link) => link.facilities?.facility_name).filter(isName),
+    facilities,
+  }
+}
+
+export async function fetchDestinationNames(): Promise<string[]> {
+  const names: string[] = []
+  const pageSize = 500
+  for (let offset = 0; ; offset += pageSize) {
+    const { data, error } = await supabase.from('destinations').select('name')
+      .order('destination_id').range(offset, offset + pageSize - 1)
+    if (error) throw error
+    names.push(...data.map((row) => row.name))
+    if (data.length < pageSize) return names
   }
 }
 
 export async function fetchDestinations(): Promise<DestinationRecord[]> {
-  const { data, error } = await supabase
-    .from('destinations')
+  const [{ data, error }, facilities] = await Promise.all([
+    supabase.from('destinations')
     .select(
       `destination_id, name, barangay, description, operating_hours, entrance_fee,
        contact_information, latitude, longitude, featured, image_url,
-       destination_categories ( categories ( category_name ) ),
+       categories ( category_name ),
        destination_activities ( activities ( activity_name ) ),
-       destination_facilities ( facilities ( facility_name ) ),
-       destination_expenses ( expense_type, estimated_amount, description )`,
+       destination_expenses ( expense_type, estimated_amount_php, charge_basis, description )`,
     )
-    .order('destination_id', { ascending: false })
+    .order('destination_id', { ascending: false }),
+    fetchFacilityLinks(),
+  ])
 
   if (error) throw error
-  return (data as unknown as DestinationRow[]).map(toRecord)
+  return (data as unknown as DestinationRow[]).map((row) => toRecord(row, facilities.get(row.destination_id) ?? []))
+}
+
+function isMissingFacilities(error: { code: string }) {
+  return error.code === 'PGRST205' || error.code === '42P01'
+}
+
+async function fetchFacilityLinks(): Promise<Map<number, string[]>> {
+  const { data, error } = await supabase.from('destination_facilities').select('destination_id, facilities(facility_name)')
+  const links = new Map<number, string[]>()
+  if (error) {
+    if (isMissingFacilities(error)) return links
+    throw error
+  }
+  for (const row of data as unknown as { destination_id: number; facilities: { facility_name: string } | null }[]) {
+    if (!row.facilities) continue
+    const names = links.get(row.destination_id) ?? []
+    names.push(row.facilities.facility_name)
+    links.set(row.destination_id, names)
+  }
+  return links
 }
 
 async function fetchNames(table: 'categories' | 'activities' | 'facilities', column: string): Promise<string[]> {
   const { data, error } = await supabase.from(table).select(column).order(column)
-  if (error) throw error
+  if (error) {
+    if (table === 'facilities' && isMissingFacilities(error)) return []
+    throw error
+  }
   return (data as unknown as Record<string, string>[]).map((row) => row[column])
 }
 
@@ -81,8 +113,9 @@ export const fetchFacilityNames = () => fetchNames('facilities', 'facility_name'
 type DestinationInput = Omit<DestinationRecord, 'id'>
 
 // The columns shared by insert and update. input.imageUrl is the photo to keep (undefined = no photo).
-const columnsFrom = (input: DestinationInput) => ({
+const columnsFrom = (input: DestinationInput, categoryId: number) => ({
   name: input.name,
+  category_id: categoryId,
   barangay: input.barangay,
   description: input.description ?? null,
   operating_hours: input.operatingHours,
@@ -94,136 +127,41 @@ const columnsFrom = (input: DestinationInput) => ({
   image_url: input.imageUrl ?? null,
 })
 
-/** Replaces a destination's activities (or facilities), adding any new names to the lookup table first. */
-async function linkNames(
-  lookup: { table: 'activities' | 'facilities'; nameColumn: string; idColumn: string },
-  junctionTable: 'destination_activities' | 'destination_facilities',
-  destinationId: number,
-  names: string[],
-) {
-  const { error: clearError } = await supabase.from(junctionTable).delete().eq('destination_id', destinationId)
-  if (clearError) throw clearError
-  if (names.length === 0) return
+async function saveDestination(id: number | null, input: DestinationInput, newImage: File | null) {
+  const category = await supabase.from('categories').select('category_id').eq('category_name', input.category).maybeSingle()
+  if (category.error) throw category.error
+  if (!category.data) throw new Error('Choose a category that still exists.')
 
-  const { data, error } = await supabase
-    .from(lookup.table)
-    .upsert(
-      names.map((name) => ({ [lookup.nameColumn]: name })),
-      { onConflict: lookup.nameColumn },
-    )
-    .select(lookup.idColumn)
-  if (error) throw error
-
-  const ids = (data as unknown as Record<string, number>[]).map((row) => row[lookup.idColumn])
-  const { error: linkError } = await supabase
-    .from(junctionTable)
-    .insert(ids.map((id) => ({ destination_id: destinationId, [lookup.idColumn]: id })))
-  if (linkError) throw linkError
-}
-
-async function linkCategory(destinationId: number, categoryName: string) {
-  const { data, error } = await supabase
-    .from('categories')
-    .select('category_id')
-    .eq('category_name', categoryName)
-    .maybeSingle()
-  if (error) throw error
-  if (!data) throw new Error(`The category "${categoryName}" no longer exists.`)
-
-  const { error: clearError } = await supabase.from('destination_categories').delete().eq('destination_id', destinationId)
-  if (clearError) throw clearError
-  const { error: linkError } = await supabase
-    .from('destination_categories')
-    .insert({ destination_id: destinationId, category_id: data.category_id })
-  if (linkError) throw linkError
-}
-
-/** Replaces the destination's recorded on-site costs with the given list. */
-async function linkExpenses(destinationId: number, expenses: DestinationInput['expenses']) {
-  const { error: clearError } = await supabase.from('destination_expenses').delete().eq('destination_id', destinationId)
-  if (clearError) throw clearError
-  if (!expenses || expenses.length === 0) return
-
-  const { error } = await supabase.from('destination_expenses').insert(
-    expenses.map((expense) => ({
-      destination_id: destinationId,
+  const imageUrl = newImage ? await uploadDestinationImage(newImage) : input.imageUrl
+  const { data, error } = await supabase.rpc('suroy_admin_save_destination', {
+    p_id: id,
+    p_record: columnsFrom({ ...input, imageUrl }, category.data.category_id),
+    p_activities: input.activities ?? [],
+    p_facilities: input.facilities ?? [],
+    p_expenses: (input.expenses ?? []).map((expense) => ({
       expense_type: expense.type,
-      estimated_amount: expense.amount,
+      estimated_amount_php: expense.amount,
+      charge_basis: expense.chargeBasis,
       description: expense.description || null,
     })),
-  )
-  if (error) throw error
-}
-
-async function linkAll(destinationId: number, input: DestinationInput) {
-  await linkCategory(destinationId, input.category)
-  await linkNames(
-    { table: 'activities', nameColumn: 'activity_name', idColumn: 'activity_id' },
-    'destination_activities',
-    destinationId,
-    input.activities ?? [],
-  )
-  await linkNames(
-    { table: 'facilities', nameColumn: 'facility_name', idColumn: 'facility_id' },
-    'destination_facilities',
-    destinationId,
-    input.facilities ?? [],
-  )
-  await linkExpenses(destinationId, input.expenses)
-}
-
-/** `newImage` is a photo chosen in the form; it is uploaded and becomes the destination's photo. */
-export async function createDestination(input: DestinationInput, newImage: File | null): Promise<number> {
-  const imageUrl = newImage ? await uploadDestinationImage(newImage) : input.imageUrl
-  const toSave = { ...input, imageUrl }
-
-  const { data, error } = await supabase.from('destinations').insert(columnsFrom(toSave)).select('destination_id').single()
+  })
   if (error) {
-    await removeDestinationImage(imageUrl)
+    // A database error rolls the changes back. A failed network response may have committed.
+    if (newImage && error.code) await removeDestinationImage(imageUrl)
+    if (error.code === 'PGRST202') throw new Error('Run the Admin dashboard migration in Supabase before saving destinations.')
     throw error
   }
-
-  try {
-    await linkAll(data.destination_id, toSave)
-  } catch (linkError) {
-    // Don't leave a half-saved destination behind (for example one without its category).
-    await supabase.from('destinations').delete().eq('destination_id', data.destination_id)
-    await removeDestinationImage(imageUrl)
-    throw linkError
-  }
-  return data.destination_id
+  return { id: data as number, imageUrl }
 }
 
-/**
- * `previousImageUrl` is the photo the destination had before editing. If the photo was replaced or removed,
- * the old file is deleted once the change has been saved.
- */
+export async function createDestination(input: DestinationInput, newImage: File | null): Promise<number> {
+  return (await saveDestination(null, input, newImage)).id
+}
+
 export async function updateDestination(
-  id: number,
-  input: DestinationInput,
-  newImage: File | null,
-  previousImageUrl: string | undefined,
+  id: number, input: DestinationInput, newImage: File | null, previousImageUrl: string | undefined,
 ): Promise<void> {
-  const imageUrl = newImage ? await uploadDestinationImage(newImage) : input.imageUrl
-  const toSave = { ...input, imageUrl }
-
-  try {
-    // Asking for the row back matters: when a policy blocks the change, Supabase returns no error and no rows.
-    const { data, error } = await supabase
-      .from('destinations')
-      .update(columnsFrom(toSave))
-      .eq('destination_id', id)
-      .select('destination_id')
-    if (error) throw error
-    if (!data || data.length === 0) throw new Error('This destination could not be updated. Are you still signed in as an administrator?')
-
-    await linkAll(id, toSave)
-  } catch (error) {
-    // The new photo was never attached to the destination, so don't leave it behind.
-    if (newImage) await removeDestinationImage(imageUrl)
-    throw error
-  }
-
+  const { imageUrl } = await saveDestination(id, input, newImage)
   if (previousImageUrl && previousImageUrl !== imageUrl) await removeDestinationImage(previousImageUrl)
 }
 

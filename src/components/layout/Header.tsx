@@ -1,8 +1,9 @@
-import { LogOut, Menu, User } from 'lucide-react'
+import { LogOut, Menu } from 'lucide-react'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useCurrentAdmin } from '../../hooks/session'
 import { ConfirmDialog } from '../ui'
+import AdminAvatar from './AdminAvatar'
 
 interface HeaderProps {
   onMenuClick: () => void
@@ -29,9 +30,7 @@ export default function Header({ onMenuClick, menuOpen }: HeaderProps) {
       </button>
       <div className="header__spacer" />
       <div className="header__user">
-        <span className="header__avatar">
-          <User size={20} />
-        </span>
+        <AdminAvatar admin={admin} />
         <span className="header__user-text">
           <span className="header__user-name">{admin?.name}</span>
           <span className="header__user-role">{admin?.role}</span>

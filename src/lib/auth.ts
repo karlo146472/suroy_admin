@@ -1,4 +1,4 @@
-import { endSession, loadAdmin, startSession } from '../hooks/session'
+import { adminFromAuthUser, endSession, startSession } from '../hooks/session'
 import { supabase } from './supabase'
 
 export type SignInResult = { ok: true } | { ok: false; message: string }
@@ -6,7 +6,7 @@ export type SignInResult = { ok: true } | { ok: false; message: string }
 const WRONG_CREDENTIALS = 'Incorrect email or password.'
 
 /**
- * Signs in with Supabase Auth, then checks that the account is a Tourism Administrator.
+ * Signs in with Supabase Auth, then checks the account's database-managed Admin role.
  *
  * Wrong email and wrong password give the same message, so it can't be used to find out which emails exist.
  * The role is only checked after the credentials are right, and a non-administrator is signed straight back out.
@@ -23,24 +23,20 @@ export async function signInAdmin(email: string, password: string): Promise<Sign
     return { ok: false, message: WRONG_CREDENTIALS }
   }
 
-  try {
-    const admin = await loadAdmin(data.user.id)
-    if (!admin) {
-      await supabase.auth.signOut()
-      return { ok: false, message: 'This account does not have access to the admin dashboard.' }
-    }
-    startSession(admin)
-    return { ok: true }
-  } catch {
-    await supabase.auth.signOut()
-    return { ok: false, message: 'Could not check your account. Please try again.' }
+  const admin = adminFromAuthUser(data.user)
+  if (!admin) {
+    await signOutAdmin()
+    return { ok: false, message: 'This account does not have access to the admin dashboard.' }
   }
+
+  startSession(admin)
+  return { ok: true }
 }
 
 export async function signOutAdmin() {
   // Leave the dashboard right away, then end the Supabase session.
   endSession()
-  await supabase.auth.signOut()
+  await supabase.auth.signOut({ scope: 'local' })
 }
 
 /**

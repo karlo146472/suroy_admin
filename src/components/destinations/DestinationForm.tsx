@@ -289,8 +289,7 @@ export default function DestinationForm({
       <section className="form-card">
         <h2 className="form-card__title">Costs at the place</h2>
         <p className="form-card__desc">
-          What a visitor typically pays on site, per person. The app adds these to the entrance fee and the fare, so
-          travelers see the full cost. Meal is one typical meal, and Room is one night.
+          Typical costs such as meals, rooms and activities. Leave the amount blank when it is unknown.
         </p>
         {PRICED_ON_SITE_CATEGORIES.includes(values.category) && values.expenses.length === 0 && (
           <div className="notice notice--info" role="status">
@@ -308,7 +307,7 @@ export default function DestinationForm({
                   value={expense.type}
                   onChange={(e) => setExpense(index, { type: e.target.value as ExpenseValues['type'] })}
                 >
-                  {EXPENSE_TYPES.map((type) => (
+                  {[...new Set([...EXPENSE_TYPES, expense.type])].map((type) => (
                     <option key={type} value={type}>
                       {type}
                     </option>
@@ -324,6 +323,16 @@ export default function DestinationForm({
                   onChange={(e) => setExpense(index, { amount: e.target.value })}
                   onBlur={() => markTouched('expenses')}
                 />
+                <select
+                  className="input"
+                  aria-label={'Cost ' + (index + 1) + ' charge basis'}
+                  value={expense.chargeBasis ?? ''}
+                  onChange={(e) => setExpense(index, { chargeBasis: (e.target.value || null) as ExpenseValues['chargeBasis'] })}
+                >
+                  <option value="">Basis unknown</option>
+                  <option value="per_person">Per person</option>
+                  <option value="per_group">Per group</option>
+                </select>
                 <input
                   className="input"
                   type="text"
@@ -354,7 +363,7 @@ export default function DestinationForm({
           <button
             type="button"
             className="btn btn--small"
-            onClick={() => set('expenses', [...values.expenses, { type: 'Meal', amount: '', description: '' }])}
+            onClick={() => set('expenses', [...values.expenses, { type: 'Meal', amount: '', chargeBasis: 'per_person', description: '' }])}
           >
             <Plus size={14} /> Add cost
           </button>

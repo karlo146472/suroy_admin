@@ -1,6 +1,9 @@
+import { useRef, useState } from 'react'
 import { updateAdminName, useCurrentAdmin } from '../../hooks/session'
 import { useSectionForm } from '../../hooks/useSectionForm'
 import { updateOwnName } from '../../lib/profile'
+import { profilePhotoTypes, uploadProfilePhoto } from '../../lib/profilePhoto'
+import AdminAvatar from '../layout/AdminAvatar'
 import { validateProfile, type ProfileValues } from '../../lib/settingsForm'
 import { FormField, StatusBadge, useToast } from '../ui'
 
@@ -8,8 +11,26 @@ export default function AdminProfile() {
   const { admin } = useCurrentAdmin()
   const form = useSectionForm<ProfileValues>({ name: admin?.name ?? '' }, validateProfile)
   const toast = useToast()
+  const photoInput = useRef<HTMLInputElement>(null)
+  const uploadStarted = useRef(false)
+  const [uploading, setUploading] = useState(false)
 
   if (!admin) return null
+
+  async function choosePhoto(userId: string, file: File) {
+    if (uploadStarted.current) return
+    uploadStarted.current = true
+    setUploading(true)
+    try {
+      await uploadProfilePhoto(userId, file)
+      toast.success('Profile photo updated.')
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Could not update your profile photo.')
+    } finally {
+      uploadStarted.current = false
+      setUploading(false)
+    }
+  }
 
   return (
     <section className="form-card" aria-labelledby="profile-title">
@@ -17,13 +38,36 @@ export default function AdminProfile() {
         Admin Profile
       </h2>
       <p className="form-card__desc">Your own account details. Your name appears in the header.</p>
+      <div className="admin-profile-photo">
+        <AdminAvatar admin={admin} large />
+        <input
+          ref={photoInput}
+          type="file"
+          accept={profilePhotoTypes.join(',')}
+          hidden
+          onChange={(event) => {
+            const file = event.currentTarget.files?.[0]
+            event.currentTarget.value = ''
+            if (file) void choosePhoto(admin.id, file)
+          }}
+        />
+        <button
+          type="button"
+          className="btn"
+          disabled={uploading}
+          aria-busy={uploading}
+          onClick={() => photoInput.current?.click()}
+        >
+          {uploading ? 'Uploading…' : admin.photoVersion ? 'Change Photo' : 'Upload Photo'}
+        </button>
+      </div>
       <form
         noValidate
         className="form-stack"
         onSubmit={form.handleSubmit(async (values) => {
           const name = values.name.trim()
           try {
-            await updateOwnName(admin.id, name)
+            await updateOwnName(name)
           } catch (error) {
             toast.error(error instanceof Error ? error.message : 'Your profile could not be saved. Please try again.')
             return

@@ -2,10 +2,11 @@
 export const EXPENSE_TYPES = ['Meal', 'Room', 'Activity', 'Other'] as const
 export type ExpenseType = (typeof EXPENSE_TYPES)[number]
 
-/** A typical amount a visitor pays on site, per person (a row of the destination_expenses table). */
+/** A typical amount a visitor pays on site (a row of the destination_expenses table). */
 export interface ExpenseItem {
-  type: ExpenseType
-  amount: number
+  type: string
+  amount: number | null
+  chargeBasis: 'per_person' | 'per_group' | null
   description: string
 }
 

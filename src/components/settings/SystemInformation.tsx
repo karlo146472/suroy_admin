@@ -19,8 +19,8 @@ export default function SystemInformation() {
     }
   }, [])
 
-  const countText = (pick: (c: TableCounts) => number) =>
-    counts === null ? 'Loading...' : counts === 'error' ? 'Unavailable' : String(pick(counts))
+  const countText = (pick: (c: TableCounts) => number | null) =>
+    counts === null ? 'Loading...' : counts === 'error' ? 'Unavailable' : String(pick(counts) ?? 'Unavailable')
 
   const rows: [string, string][] = [
     ['Application', 'SUROY Tourism Admin'],

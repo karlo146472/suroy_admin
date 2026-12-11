@@ -33,13 +33,17 @@ import {
 const ADD_FORM_ID = 'add-route-form'
 const EDIT_FORM_ID = 'edit-route-form'
 
-/** A route's fare as text: "Free" for the traveler's own car, otherwise the amount or range. */
-const formatFare = (route: RouteRecord) =>
-  isFreeTransport(route.transportType)
-    ? 'Free'
-    : route.fareMin === route.fareMax
-      ? `₱${route.fareMin.toLocaleString()}`
-      : `₱${route.fareMin.toLocaleString()} – ₱${route.fareMax.toLocaleString()}`
+function formatFare(route: RouteRecord) {
+  if (isFreeTransport(route.transportType)) return 'Free'
+  const { fareMin, fareMax } = route
+  if (fareMin === null && fareMax === null) return 'Unknown'
+  if (fareMin === null) return 'Up to ₱' + fareMax?.toLocaleString()
+  if (fareMax === null) return 'From ₱' + fareMin.toLocaleString()
+  if (fareMin === fareMax) return '₱' + fareMin.toLocaleString()
+  return '₱' + fareMin.toLocaleString() + ' – ₱' + fareMax.toLocaleString()
+}
+
+const formatDuration = (route: RouteRecord) => route.duration ? route.duration + ' min' : 'Unknown'
 
 function RouteName({ route }: { route: RouteRecord }) {
   return (
@@ -145,7 +149,7 @@ export default function Transportation() {
     { key: 'route', header: 'Route', render: (r) => <strong><RouteName route={r} /></strong> },
     { key: 'transportType', header: 'Transport Type' },
     { key: 'fare', header: 'Fare', render: (r) => formatFare(r) },
-    { key: 'duration', header: 'Estimated Duration' },
+    { key: 'duration', header: 'Estimated Duration', render: formatDuration },
     {
       key: 'actions',
       header: 'Actions',
@@ -261,7 +265,7 @@ export default function Transportation() {
                 </div>
                 <div className="record-card__row">
                   <span className="record-card__meta">
-                    <Clock size={14} /> {r.duration}
+                    <Clock size={14} /> {formatDuration(r)}
                   </span>
                   <RowActions route={r} onEdit={() => setEditingId(r.id)} onDelete={() => setDeletingId(r.id)} />
                 </div>

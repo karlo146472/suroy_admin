@@ -25,9 +25,9 @@ export interface RouteRecord {
   destinationId: number | null
   destinationName: string
   transportType: string
-  fareMin: number
-  fareMax: number
-  /** Free text, e.g. "25-40 minutes". */
+  fareMin: number | null
+  fareMax: number | null
+  /** Estimated minutes as form text, blank if unknown. */
   duration: string
   instructions: string
 }
@@ -38,9 +38,9 @@ interface RouteRow {
   transportation_id: number
   destination_id: number | null
   transportation_type: string | null
-  fare_min: string | number | null
-  fare_max: string | number | null
-  travel_duration: string | null
+  fare_min_php: string | number | null
+  fare_max_php: string | number | null
+  estimated_minutes: number | null
   instructions: string | null
   destinations: { name: string } | null
 }
@@ -52,9 +52,9 @@ function toRecord(row: RouteRow): RouteRecord {
     destinationId: row.destination_id,
     destinationName: row.destinations?.name ?? 'Unknown destination',
     transportType: row.transportation_type ?? '',
-    fareMin: Number(row.fare_min ?? 0),
-    fareMax: Number(row.fare_max ?? 0),
-    duration: row.travel_duration ?? '',
+    fareMin: row.fare_min_php === null ? null : Number(row.fare_min_php),
+    fareMax: row.fare_max_php === null ? null : Number(row.fare_max_php),
+    duration: row.estimated_minutes === null ? '' : String(row.estimated_minutes),
     instructions: row.instructions ?? '',
   }
 }
@@ -63,7 +63,7 @@ export async function fetchRoutes(): Promise<RouteRecord[]> {
   const { data, error } = await supabase
     .from('transportation_options')
     .select(
-      'transportation_id, destination_id, transportation_type, fare_min, fare_max, travel_duration, instructions, destinations ( name )',
+      'transportation_id, destination_id, transportation_type, fare_min_php, fare_max_php, estimated_minutes, instructions, destinations ( name )',
     )
     .order('transportation_id', { ascending: false })
   if (error) throw error
@@ -73,10 +73,10 @@ export async function fetchRoutes(): Promise<RouteRecord[]> {
 const columnsFrom = (input: RouteInput) => ({
   destination_id: input.destinationId,
   transportation_type: input.transportType,
-  fare_min: input.fareMin,
-  fare_max: input.fareMax,
-  travel_duration: input.duration,
-  instructions: input.instructions,
+  fare_min_php: input.fareMin,
+  fare_max_php: input.fareMax,
+  estimated_minutes: input.duration ? Number(input.duration) : null,
+  instructions: input.instructions || null,
 })
 
 export async function createRoute(input: RouteInput): Promise<void> {

@@ -3,8 +3,7 @@ import { useCurrentAdmin } from '../../hooks/session'
 import { LoadingState } from '../ui'
 
 /**
- * Wraps every dashboard route. Signed-out visitors, and accounts that are no longer an active
- * administrator, are sent to the login page and brought back to this page after signing in.
+ * Wraps every dashboard route. Signed-out visitors and accounts without the Admin role are sent to the login page and brought back to this page after signing in.
  * This only gates the interface; the server must enforce access too (see hooks/session.ts).
  */
 export default function RequireAdmin() {

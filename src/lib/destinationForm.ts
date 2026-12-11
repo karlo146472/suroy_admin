@@ -1,4 +1,4 @@
-import { EXPENSE_TYPES, type DestinationRecord, type DestinationStatus, type ExpenseType } from './destinationTypes'
+import { EXPENSE_TYPES, type DestinationRecord, type DestinationStatus, type ExpenseItem } from './destinationTypes'
 import { ALLOWED_IMAGE_TYPES, MAX_IMAGE_BYTES } from './destinationImages'
 import { isInsideSantoTomas } from './santoTomasBoundary'
 
@@ -32,8 +32,9 @@ export { EXPENSE_TYPES }
 
 /** One cost row in the form. The amount is text while it is being typed. */
 export interface ExpenseValues {
-  type: ExpenseType
+  type: string
   amount: string
+  chargeBasis: ExpenseItem['chargeBasis']
   description: string
 }
 
@@ -98,7 +99,8 @@ export function valuesFromRecord(record: DestinationRecord): DestinationFormValu
     status: record.status,
     expenses: (record.expenses ?? []).map((expense) => ({
       type: expense.type,
-      amount: String(expense.amount),
+      amount: expense.amount === null ? '' : String(expense.amount),
+      chargeBasis: expense.chargeBasis,
       description: expense.description,
     })),
     image: null,
@@ -123,7 +125,8 @@ export function recordFromValues(values: DestinationFormValues): Omit<Destinatio
     status: values.status,
     expenses: values.expenses.map((expense) => ({
       type: expense.type,
-      amount: Number(expense.amount),
+      amount: expense.amount.trim() ? Number(expense.amount) : null,
+      chargeBasis: expense.chargeBasis,
       description: expense.description.trim(),
     })),
     imageUrl: values.imageUrl ?? undefined,
@@ -227,8 +230,8 @@ export function validateDestination(
 
   for (const [index, expense] of values.expenses.entries()) {
     const amount = parseNumber(expense.amount)
-    if (expense.amount.trim() === '' || Number.isNaN(amount) || amount <= 0) {
-      errors.expenses = `Cost ${index + 1}: enter an amount above 0, or remove the row.`
+    if (expense.amount.trim() !== '' && (!Number.isFinite(amount) || amount < 0)) {
+      errors.expenses = `Cost ${index + 1}: enter a nonnegative amount or leave it blank if unknown.`
       break
     }
     if (amount > 100000) {

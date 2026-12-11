@@ -9,7 +9,7 @@ if (!supabaseUrl || !supabaseAnonKey) {
 
 /**
  * The one Supabase client for the dashboard. It uses the public anon key, so every request is limited by
- * row-level security: only a signed-in "Tourism Administrator" (see is_admin() in the database) can change data.
+ * row-level security: catalog writes require a signed-in account with the database-managed Admin role.
  * The browser keeps the session in localStorage, which is Supabase's default.
  */
 export const supabase = createClient(supabaseUrl, supabaseAnonKey, {

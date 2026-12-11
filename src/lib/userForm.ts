@@ -35,7 +35,7 @@ export function validateUser(values: UserFormValues, { protectLastAdmin = false 
   const errors: UserFormErrors = {}
 
   if (!USER_ROLES.includes(values.role)) errors.role = 'Choose a role.'
-  else if (protectLastAdmin && values.role !== 'Tourism Administrator')
+  else if (protectLastAdmin && values.role !== 'Admin')
     errors.role = 'This is the only administrator. Make someone else an administrator first.'
 
   return errors

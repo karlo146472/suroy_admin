@@ -1,4 +1,4 @@
-import { MapPin, Pencil, Plus, SearchX, Tags, Trash2 } from 'lucide-react'
+import { FileUp, MapPin, Pencil, Plus, SearchX, Tags, Trash2 } from 'lucide-react'
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import DestinationForm from '../components/destinations/DestinationForm'
@@ -199,6 +199,9 @@ export default function Destinations() {
           <>
             <Link to="/destinations/categories" className="btn">
               <Tags size={16} /> Manage Categories
+            </Link>
+            <Link to="/destinations/import" className="btn">
+              <FileUp size={16} /> Import File
             </Link>
             <Link to="/destinations/new" className="btn btn--primary">
               <Plus size={16} /> Add Destination

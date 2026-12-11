@@ -10,20 +10,20 @@ export interface CategoryRecord {
 interface CategoryRow {
   category_id: number
   category_name: string
-  destination_categories: { count: number }[]
+  destinations: { count: number }[]
 }
 
 export async function fetchCategories(): Promise<CategoryRecord[]> {
   const { data, error } = await supabase
     .from('categories')
-    .select('category_id, category_name, destination_categories ( count )')
+    .select('category_id, category_name, destinations ( count )')
     .order('category_name')
   if (error) throw error
 
   return (data as unknown as CategoryRow[]).map((row) => ({
     id: row.category_id,
     name: row.category_name,
-    destinationCount: row.destination_categories[0]?.count ?? 0,
+    destinationCount: row.destinations[0]?.count ?? 0,
   }))
 }
 
@@ -48,6 +48,7 @@ export async function renameCategory(id: number, name: string): Promise<void> {
 
 export async function deleteCategory(id: number): Promise<void> {
   const { data, error } = await supabase.from('categories').delete().eq('category_id', id).select('category_id')
+  if (error?.code === '23503' || error?.code === '23001') throw new Error('Move the destinations in this category before deleting it.')
   if (error) throw error
   if (!data || data.length === 0) throw new Error('This category could not be deleted. Are you still signed in as an administrator?')
 }

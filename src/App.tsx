@@ -7,6 +7,7 @@ import ActivityLog from './pages/ActivityLog'
 import Categories from './pages/Categories'
 import Dashboard from './pages/Dashboard'
 import Destinations from './pages/Destinations'
+import ImportDestinations from './pages/ImportDestinations'
 import EmailConfirmed from './pages/EmailConfirmed'
 import Login from './pages/Login'
 import NotFound from './pages/NotFound'
@@ -34,6 +35,7 @@ export default function App() {
           <Route index element={<Dashboard />} />
           <Route path="destinations" element={<Destinations />} />
           <Route path="destinations/new" element={<AddDestination />} />
+          <Route path="destinations/import" element={<ImportDestinations />} />
           <Route path="destinations/categories" element={<Categories />} />
           <Route path="transportation" element={<Transportation />} />
           <Route path="users" element={<Users />} />

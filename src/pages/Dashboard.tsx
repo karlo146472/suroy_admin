@@ -23,7 +23,7 @@ export default function Dashboard() {
         if (!cancelled) setData(result)
       })
       .catch(() => {
-        if (!cancelled) setError('Could not load the dashboard. Check your connection and try again.')
+        if (!cancelled) setError('Could not load the dashboard. Check the catalog permissions in Supabase, then try again.')
       })
     return () => {
       cancelled = true
@@ -81,7 +81,7 @@ export default function Dashboard() {
       <div className="stat-grid">
         <StatCard label="Total Destinations" value={data.counts.destinations} icon={MapPinned} />
         <StatCard label="Transportation Routes" value={data.counts.routes} icon={Bus} />
-        <StatCard label="Registered Users" value={data.counts.users.toLocaleString()} icon={Users} />
+        <StatCard label="Registered Users" value={data.counts.users?.toLocaleString() ?? '—'} icon={Users} />
       </div>
       <div className="dashboard-split">
         <section className="split-col">
@@ -94,7 +94,13 @@ export default function Dashboard() {
         </section>
         <section className="split-col">
           <h2 className="dashboard-section__title">Top Destinations</h2>
-          <TopDestinations destinations={data.destinations} />
+          {data.counts.users === null ? (
+            <EmptyState title="Usage totals unavailable" description="If this is a new setup, run the Admin dashboard migration in Supabase." />
+          ) : data.destinations.length === 0 ? (
+            <EmptyState title="No destinations yet" />
+          ) : (
+            <TopDestinations destinations={data.destinations} />
+          )}
         </section>
       </div>
       <section className="dashboard-block">

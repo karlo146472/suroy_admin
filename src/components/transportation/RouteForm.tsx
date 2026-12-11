@@ -126,7 +126,7 @@ export default function RouteForm({
             </div>
           ) : (
             <>
-              <FormField label="Estimated minimum fare (PHP)" required error={errorFor('fareMin')} hint="Per person, one way, from Poblacion.">
+              <FormField label="Estimated minimum fare (PHP)" error={errorFor('fareMin')} hint="Per person, one way, from Poblacion.">
                 {(c) => <input {...c} className="input" type="text" inputMode="decimal" {...fieldProps('fareMin')} />}
               </FormField>
               <FormField
@@ -139,8 +139,8 @@ export default function RouteForm({
               </FormField>
             </>
           )}
-          <FormField label="Estimated travel time" required error={errorFor('duration')} hint="e.g. 25-40 minutes">
-            {(c) => <input {...c} className="input" type="text" maxLength={60} {...fieldProps('duration')} />}
+          <FormField label="Estimated travel time (minutes)" error={errorFor('duration')} hint="Leave blank if unknown.">
+            {(c) => <input {...c} className="input" type="text" inputMode="numeric" maxLength={10} {...fieldProps('duration')} />}
           </FormField>
         </div>
       </section>
@@ -149,7 +149,6 @@ export default function RouteForm({
         <h2 className="form-card__title">Route Instructions</h2>
         <FormField
           label="Instructions"
-          required
           error={errorFor('instructions')}
           hint={`${values.instructions.trim().length}/1000 characters (minimum 10). Tell travelers how to take this route.`}
         >

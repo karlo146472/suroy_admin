@@ -177,7 +177,7 @@ export default function RoutesForm({ formId, destinations, existingRoutes, onSub
               </div>
             ) : (
               <>
-                <FormField label="Estimated minimum fare (PHP)" required error={errorFor(mode, 'fareMin')} hint="Per person, one way, from Poblacion.">
+                <FormField label="Estimated minimum fare (PHP)" error={errorFor(mode, 'fareMin')} hint="Per person, one way, from Poblacion.">
                   {(c) => (
                     <input
                       {...c}
@@ -190,7 +190,7 @@ export default function RoutesForm({ formId, destinations, existingRoutes, onSub
                     />
                   )}
                 </FormField>
-                <FormField label="Estimated maximum fare (PHP)" required error={errorFor(mode, 'fareMax')} hint="Use the same amount if the fare is fixed.">
+                <FormField label="Estimated maximum fare (PHP)" error={errorFor(mode, 'fareMax')} hint="Use the same amount if the fare is fixed.">
                   {(c) => (
                     <input
                       {...c}
@@ -206,13 +206,14 @@ export default function RoutesForm({ formId, destinations, existingRoutes, onSub
               </>
             )}
 
-            <FormField label="Estimated travel time" required error={errorFor(mode, 'duration')} hint="e.g. 25-40 minutes">
+            <FormField label="Estimated travel time (minutes)" error={errorFor(mode, 'duration')} hint="Leave blank if unknown.">
               {(c) => (
                 <input
                   {...c}
                   className="input"
                   type="text"
-                  maxLength={60}
+                  inputMode="numeric"
+                  maxLength={10}
                   value={details[mode]?.duration ?? ''}
                   onChange={(e) => setField(mode, 'duration', e.target.value)}
                   onBlur={() => touch(mode, 'duration')}
@@ -222,7 +223,6 @@ export default function RoutesForm({ formId, destinations, existingRoutes, onSub
             <div className="form-grid__full">
               <FormField
                 label="Instructions"
-                required
                 error={errorFor(mode, 'instructions')}
                 hint={`${(details[mode]?.instructions ?? '').trim().length}/1000 characters (minimum 10). Tell travelers how to get there by ${mode.toLowerCase()}.`}
               >

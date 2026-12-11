@@ -1,8 +1,6 @@
-import type { DestinationRecord } from './destinationTypes'
 import { fetchActivityLog, type LogEntry } from './activityLog'
 import { fetchDestinations } from './destinations'
-import { supabase } from './supabase'
-import { fetchTableCounts, type TableCounts } from './stats'
+import { fetchAdminMetrics, fetchCatalogCounts, type TableCounts } from './stats'
 
 export interface DestinationStats {
   id: number
@@ -24,44 +22,26 @@ export interface DashboardData {
   activity: LogEntry[] | null
 }
 
-/** Counts how many times each destination id appears in a list of rows. */
-function countByDestination(rows: { destination_id: number }[]): Map<number, number> {
-  const counts = new Map<number, number>()
-  rows.forEach((row) => counts.set(row.destination_id, (counts.get(row.destination_id) ?? 0) + 1))
-  return counts
-}
-
-// Administrators may read every favorite and trip (see the row-level security policies), so these counts
-// cover all users. Only the destination id is requested, never anyone's personal details.
-async function fetchDestinationStats(destinations: DestinationRecord[]): Promise<DestinationStats[]> {
-  const [favorites, trips] = await Promise.all([
-    supabase.from('favorites').select('destination_id'),
-    supabase.from('trip_destinations').select('destination_id'),
-  ])
-  if (favorites.error) throw favorites.error
-  if (trips.error) throw trips.error
-
-  const favoriteCounts = countByDestination(favorites.data)
-  const tripCounts = countByDestination(trips.data)
-
-  return destinations.map((d) => ({
-    id: d.id,
-    name: d.name,
-    category: d.category,
-    barangay: d.barangay,
-    latitude: d.latitude,
-    longitude: d.longitude,
-    favorites: favoriteCounts.get(d.id) ?? 0,
-    tripCount: tripCounts.get(d.id) ?? 0,
-  }))
-}
-
 export async function fetchDashboard(): Promise<DashboardData> {
-  const [counts, destinations, activity] = await Promise.all([
-    fetchTableCounts(),
+  const [counts, destinations, metrics, activity] = await Promise.all([
+    fetchCatalogCounts(),
     fetchDestinations(),
-    // The rest of the dashboard should still work if the log is unavailable.
+    fetchAdminMetrics(),
     fetchActivityLog(6).catch(() => null),
   ])
-  return { counts, destinations: await fetchDestinationStats(destinations), activity }
+
+  return {
+    counts: { ...counts, users: metrics?.users ?? null },
+    destinations: destinations.map((destination) => ({
+      id: destination.id,
+      name: destination.name,
+      category: destination.category,
+      barangay: destination.barangay,
+      latitude: destination.latitude,
+      longitude: destination.longitude,
+      favorites: metrics?.favorites[destination.id] ?? 0,
+      tripCount: metrics?.trips[destination.id] ?? 0,
+    })),
+    activity,
+  }
 }

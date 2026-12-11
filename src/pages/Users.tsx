@@ -1,9 +1,7 @@
 import { CalendarDays, SearchX } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import UserDetails from '../components/users/UserDetails'
-import UserForm from '../components/users/UserForm'
 import {
-  ConfirmDialog,
   DataTable,
   EmptyState,
   FilterSelect,
@@ -15,17 +13,13 @@ import {
   Toolbar,
   type BadgeTone,
   type Column,
-  useToast,
 } from '../components/ui'
-import { valuesFromUser, type UserFormValues } from '../lib/userForm'
-import { fetchUsers, updateUser, USER_ROLES, type UserRecord, type UserRole } from '../lib/users'
-
-const EDIT_FORM_ID = 'edit-user-form'
+import { fetchUsers, USER_ROLES, type UserRecord, type UserRole } from '../lib/users'
 
 const roleOptions = USER_ROLES.map((r) => ({ value: r, label: r }))
 
 const roleTone: Record<UserRole, BadgeTone> = {
-  'Tourism Administrator': 'info',
+  Admin: 'info',
   Traveler: 'neutral',
 }
 
@@ -56,37 +50,32 @@ function UserCell({ user }: { user: UserRecord }) {
 const RoleBadge = ({ role }: { role: UserRole }) => <StatusBadge tone={roleTone[role]}>{role}</StatusBadge>
 
 export default function Users() {
-  const toast = useToast()
   const [users, setUsers] = useState<UserRecord[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [search, setSearch] = useState('')
   const [role, setRole] = useState('')
-  const [editingId, setEditingId] = useState<string | null>(null)
   const [viewingId, setViewingId] = useState<string | null>(null)
-  // Edit values waiting for the administrator to confirm a change that removes someone's access.
-  const [pendingEdit, setPendingEdit] = useState<UserFormValues | null>(null)
 
   const loadUsers = useCallback(async () => {
     try {
       setUsers(await fetchUsers())
       setLoadError(null)
-    } catch {
-      setLoadError('Could not load the users. Check your connection and try again.')
+    } catch (error) {
+      setLoadError(error instanceof Error ? error.message : 'Could not load the users. Try again.')
     } finally {
       setIsLoading(false)
     }
   }, [])
 
-  // First load. (Retry and "after saving" reuse loadUsers above.)
   useEffect(() => {
     let cancelled = false
     fetchUsers()
       .then((list) => {
         if (!cancelled) setUsers(list)
       })
-      .catch(() => {
-        if (!cancelled) setLoadError('Could not load the users. Check your connection and try again.')
+      .catch((error: unknown) => {
+        if (!cancelled) setLoadError(error instanceof Error ? error.message : 'Could not load the users. Try again.')
       })
       .finally(() => {
         if (!cancelled) setIsLoading(false)
@@ -97,31 +86,6 @@ export default function Users() {
   }, [])
 
   const viewing = users.find((u) => u.id === viewingId) ?? null
-  const editing = users.find((u) => u.id === editingId) ?? null
-  // The only administrator must stay one, or nobody could manage the dashboard. The database enforces this too.
-  const administrators = users.filter((u) => u.role === 'Tourism Administrator')
-  const editingIsLastAdmin = editing !== null && administrators.length === 1 && administrators[0].id === editing.id
-
-  const removesAdminRights = (values: UserFormValues) =>
-    editing !== null && editing.role === 'Tourism Administrator' && values.role !== 'Tourism Administrator'
-
-  const applyEdit = async (values: UserFormValues) => {
-    if (!editing) return
-    const personName = editing.name
-    try {
-      await updateUser(editing.id, { role: values.role })
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'The user could not be saved. Please try again.')
-      setPendingEdit(null)
-      return
-    }
-    await loadUsers()
-    setEditingId(null)
-    setPendingEdit(null)
-    toast.success(`“${personName}” was updated.`)
-  }
-
-  const pendingName = editing?.name || 'This user'
   const columns: Column<UserRecord>[] = [
     { key: 'user', header: 'User', render: (u) => <UserCell user={u} /> },
     { key: 'role', header: 'Role', render: (u) => <RoleBadge role={u.role} /> },
@@ -230,62 +194,8 @@ export default function Users() {
           </button>
         }
       >
-        {viewing && (
-          <UserDetails
-            user={viewing}
-            onEdit={() => {
-              // Swap one dialog for the other.
-              setViewingId(null)
-              setEditingId(viewing.id)
-            }}
-          />
-        )}
+        {viewing && <UserDetails user={viewing} />}
       </Modal>
-
-      <Modal
-        open={editing !== null}
-        title={editing ? `Edit ${editing.name}` : 'Edit User'}
-        onClose={() => setEditingId(null)}
-        footer={
-          <>
-            <button type="button" className="btn" onClick={() => setEditingId(null)}>
-              Cancel
-            </button>
-            <button type="submit" form={EDIT_FORM_ID} className="btn btn--primary">
-              Save Changes
-            </button>
-          </>
-        }
-      >
-        {/* Mounted only while editing, so the form always starts from the saved data. */}
-        {editing && (
-          <UserForm
-            key={editing.id}
-            formId={EDIT_FORM_ID}
-            name={editing.name}
-            email={editing.email}
-            protectLastAdmin={editingIsLastAdmin}
-            initialValues={valuesFromUser(editing)}
-            onSubmit={async (values) => {
-              if (removesAdminRights(values)) setPendingEdit(values)
-              else await applyEdit(values)
-            }}
-          />
-        )}
-      </Modal>
-
-      {/* Opens on top of the edit dialog; Cancel returns to it with everything still filled in. */}
-      <ConfirmDialog
-        open={pendingEdit !== null}
-        tone="caution"
-        title="Remove Administrator Access?"
-        message={`${pendingName} will no longer be an administrator and will lose access to this dashboard. You can change this again later from the Edit dialog, by another administrator.`}
-        confirmLabel="Remove Access"
-        onCancel={() => setPendingEdit(null)}
-        onConfirm={() => {
-          if (pendingEdit) void applyEdit(pendingEdit)
-        }}
-      />
     </>
   )
 }

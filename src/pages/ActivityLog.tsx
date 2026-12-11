@@ -184,7 +184,7 @@ export default function ActivityLog() {
           title={loadError === 'setup' ? 'The activity log is not set up yet' : 'Could not load the activity log'}
           description={
             loadError === 'setup'
-              ? 'Run supabase/admin-dashboard.sql in the Supabase SQL editor to create it, then reload this page.'
+              ? 'Run the Admin dashboard migration in Supabase, then reload this page.'
               : 'Check your connection and try again.'
           }
           action={

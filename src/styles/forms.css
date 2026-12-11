@@ -139,14 +139,14 @@ textarea.input {
 
 .expense-row {
   display: grid;
-  grid-template-columns: 120px 140px minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.1fr) minmax(0, 1.5fr) auto;
   gap: var(--space-sm);
   align-items: center;
 }
 
 @container (max-width: 640px) {
   .expense-row {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
@@ -302,4 +302,21 @@ textarea.input {
 
 .pw-rules li.is-ok {
   color: var(--success-text);
+}
+
+.destination-import {
+  margin-bottom: var(--space-md);
+}
+
+.destination-import .form-actions {
+  margin-bottom: var(--space-md);
+}
+
+.destination-import code, .import-row-problems {
+  overflow-wrap: anywhere;
+}
+
+.import-row-problems {
+  margin: 0;
+  padding-inline-start: var(--space-md);
 }
