@@ -3,17 +3,17 @@
   min-height: 100%;
   display: grid;
   grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
-  /* The photo covers the whole page. A green wash over it is darkest on the left, behind the white text,
-     and lighter on the right, around the sign-in card. */
+  /* The photo has a terracotta wash, darkest behind the white brand text. */
   background:
     linear-gradient(
       90deg,
-      color-mix(in srgb, var(--primary) 62%, transparent) 0%,
-      color-mix(in srgb, var(--primary) 34%, transparent) 50%,
-      color-mix(in srgb, var(--primary) 10%, transparent) 100%
+      color-mix(in srgb, var(--glass-tint) 88%, transparent) 0%,
+      color-mix(in srgb, var(--glass-tint) 76%, transparent) 50%,
+      color-mix(in srgb, var(--terracotta-ink) 18%, transparent) 100%
     ),
     url('../assets/login-bg.png') center / cover no-repeat,
-    var(--primary);
+    var(--glass-tint);
+  --glass-tint: color-mix(in srgb, var(--terracotta-ink) 40%, var(--brand-charcoal));
 }
 
 
@@ -26,8 +26,7 @@
   /* Centered in the panel, so it keeps an even margin on both sides. */
 
   padding: var(--space-xxl);
-  color: var(--on-primary);
-  /* The photo is lighter now, so a soft shadow keeps the white text easy to read. */
+  color: var(--brand-white);
 
 }
 
@@ -82,23 +81,21 @@
   padding: var(--space-xl);
   /* The card always sits on the photo, so its words are light in both themes. These values replace the theme's
      text colors for everything inside the card. */
-  --glass-tint: color-mix(in srgb, var(--primary) 45%, black);
-  --text: #ffffff;
-  --text-secondary: rgba(255, 255, 255, 0.86);
-  --on-primary: #ffffff;
+  --text: var(--brand-white);
+  --text-secondary: color-mix(in srgb, var(--brand-white) 86%, transparent);
+  --primary-ink: var(--brand-gold);
   --success-text: #d5f8d8;
   --error-text: #ffc9c4;
   color: var(--text);
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
-  /* Frosted glass: a light sheen across a very see-through deep-green tint, the photo heavily blurred behind it,
-     a bright edge, and a highlight along the top rim. */
+  /* The existing glass sheen sits over a dark tint for contrast against the photo. */
   background:
     linear-gradient(
       135deg,
-      color-mix(in srgb, #ffffff 20%, transparent),
-      color-mix(in srgb, #ffffff 3%, transparent)
+      color-mix(in srgb, var(--brand-white) 14%, transparent),
+      color-mix(in srgb, var(--brand-white) 3%, transparent)
     ),
-    color-mix(in srgb, var(--glass-tint) 34%, transparent);
+    color-mix(in srgb, var(--glass-tint) 86%, transparent);
   -webkit-backdrop-filter: blur(30px) saturate(1.7) brightness(1.05);
   backdrop-filter: blur(30px) saturate(1.7) brightness(1.05);
   border: 0;
@@ -132,7 +129,7 @@
 .login .login__card .input,
 .login .login__card .btn--icon,
 .login .login__card .login__demo {
-  background: color-mix(in srgb, var(--glass-tint) 26%, transparent);
+  background: color-mix(in srgb, var(--glass-tint) 52%, transparent);
   color: var(--text);
   text-shadow: none;
   -webkit-backdrop-filter: blur(12px) saturate(1.4);
@@ -142,15 +139,15 @@
 }
 
 .login .login__card .input::placeholder {
-  color: rgba(255, 255, 255, 0.6);
+  color: var(--text-secondary);
 }
 
 /* Browsers paint their own bright background (pale blue or white) on autofilled and suggested fields, which hides
-   the white text. A very large inset shadow in the glass's deep green covers that background, and the text is
+   the white text. A very large inset shadow in the glass tint covers that background, and the text is
    forced to stay white. The caret and the dark color scheme keep the rest of the field readable too. */
 .login .login__card .input {
   color-scheme: dark;
-  caret-color: #ffffff;
+  caret-color: var(--brand-white);
 }
 
 .login .login__card .input:-webkit-autofill,
@@ -158,36 +155,36 @@
 .login .login__card .input:-webkit-autofill:focus,
 .login .login__card .input:-webkit-autofill:active,
 .login .login__card .input:autofill {
-  -webkit-text-fill-color: #ffffff;
-  caret-color: #ffffff;
-  box-shadow: 0 0 0 1000px color-mix(in srgb, var(--primary) 40%, black) inset;
+  -webkit-text-fill-color: var(--brand-white);
+  caret-color: var(--brand-white);
+  box-shadow: 0 0 0 1000px var(--glass-tint) inset;
   transition: background-color 9999s ease-in-out 0s;
 }
 
 /* No borders anywhere: focus and error show as a soft glow instead, so they stay visible. */
 .login .login__card .input:focus,
 .login .login__card .input:focus-visible {
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 55%, #ffffff 15%);
+  box-shadow: 0 0 0 3px var(--primary-ink);
 }
 
 .login .login__card .input[aria-invalid='true'] {
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--error) 80%, #ffffff);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--error) 80%, var(--brand-white));
 }
 
 .login .login__card .btn--icon:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--glass-tint) 26%, #ffffff 12%);
+  background: color-mix(in srgb, var(--glass-tint) 52%, var(--brand-white) 12%);
 }
 
-/* Sign in: green glass instead of a solid green block. */
+/* Sign in: terracotta with the existing glass sheen. */
 .login .login__card .btn--primary {
   background:
     linear-gradient(
       135deg,
-      color-mix(in srgb, #ffffff 24%, transparent),
-      color-mix(in srgb, #ffffff 4%, transparent)
+      color-mix(in srgb, var(--brand-white) 24%, transparent),
+      color-mix(in srgb, var(--brand-white) 4%, transparent)
     ),
-    color-mix(in srgb, var(--primary) 70%, black 8%);
-  color: #ffffff;
+    var(--primary);
+  color: var(--on-primary);
   /* 10 px of space above and below the button. */
   margin-top: 10px;
   margin-bottom: 10px;
@@ -209,7 +206,7 @@
 }
 
 .login .login__card .notice--success {
-  background: color-mix(in srgb, var(--secondary) 26%, transparent);
+  background: color-mix(in srgb, var(--success) 26%, transparent);
 }
 
 .login .login__card .notice--error {

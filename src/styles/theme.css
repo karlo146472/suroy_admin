@@ -1,27 +1,44 @@
-/* SUROY design tokens, mirrored from Suroy/constants/theme.ts */
+/* SUROY Admin design tokens */
 :root {
   /* Brand colors */
-  --primary: #2e7d32;
-  --secondary: #66bb6a;
-  --soft: #e8f5e9;
-  --accent: #ffb300;
-  --bg: #f8f9fa;
-  --text: #212121;
-  /* Was #757575; a touch darker so small grey text reaches 4.5:1 on the page background and green tints. */
-  --text-secondary: #666666;
-  --surface: #ffffff;
-  --error: #d32f2f;
-  --border: #dfe8df;
-  --on-primary: #ffffff;
+  --brand-terracotta: #dd7649;
+  --brand-gold: #f5a24c;
+  --brand-white: #ffffff;
+  --brand-olive: #aaa648;
+  --brand-charcoal: #202321;
+  --brand-muted: #64695f;
+  --terracotta-ink: #944323;
+  --olive-ink: #77732e;
 
-  /* Supporting colors, used for badges and notices (not part of the mobile palette) */
+  --primary: var(--brand-terracotta);
+  --primary-ink: var(--terracotta-ink);
+  --secondary: var(--brand-olive);
+  --selection: var(--olive-ink);
+  --soft: #fbefe9;
+  --accent: var(--brand-gold);
+  --bg: #faf7f4;
+  --text: var(--brand-charcoal);
+  --text-secondary: var(--brand-muted);
+  --surface: var(--brand-white);
+  --error: #d32f2f;
+  --border: #e5d8cf;
+  --control-border: #8b756a;
+  --on-primary: var(--brand-charcoal);
+  --on-sidebar: var(--brand-white);
+
+  /* Map overlays use the brand hues against the light basemap in either theme. */
+  --map-origin: var(--olive-ink);
+  --map-selected: #985012;
+  --map-destination: #d32f2f;
+
+  /* Status colors keep their meaning across themes. */
   --info: #1565c0;
-  /* Text colours for badges and messages on tinted backgrounds (the plain brand colours fall just short of 4.5:1 there). */
+  --success: #66bb6a;
   --success-text: #1b5e20;
   --error-text: #b71c1c;
   --warning-text: #8a6100;
-  --on-error: #ffffff;
-  --on-accent: #212121;
+  --on-error: var(--brand-white);
+  --on-accent: var(--brand-charcoal);
   --overlay: rgba(0, 0, 0, 0.45);
   --overlay-strong: rgba(0, 0, 0, 0.6);
 
@@ -54,8 +71,7 @@
   --control-height: 38px;
   --control-height-sm: 30px;
 
-  /* The brand green darkened a little for the sidebar; follows --primary in light and dark mode. */
-  --sidebar-bg: color-mix(in srgb, var(--primary) 78%, black);
+  --sidebar-bg: var(--brand-charcoal);
   --sidebar-width: 248px;
   --header-height: 64px;
   --shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
@@ -66,17 +82,16 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --primary: #81c784;
-    --secondary: #66bb6a;
-    --soft: #1e2b1c;
-    --accent: #ffca28;
-    --bg: #121b12;
-    --text: #ecedee;
-    --text-secondary: #9ba99b;
-    --surface: #1c261a;
+    --primary-ink: var(--brand-gold);
+    --selection: var(--secondary);
+    --soft: #352d27;
+    --bg: var(--brand-charcoal);
+    --text: var(--brand-white);
+    --text-secondary: #b8bbb2;
+    --surface: #2c2d29;
     --error: #ef5350;
-    --border: #2a382a;
-    --on-primary: #10200f;
+    --border: #51463d;
+    --control-border: #a68f82;
 
     --info: #64b5f6;
     --success-text: #81c784;

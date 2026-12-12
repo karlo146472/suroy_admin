@@ -3,8 +3,8 @@ import type { DestinationRecord } from './destinationTypes'
 import { SANTO_TOMAS_CENTER } from './mapDefaults'
 import { ROUTE_ORIGIN, type RouteRecord } from './transportation'
 
-export const ORIGIN_COLOR = '#2E7D32'
-export const DESTINATION_COLOR = '#D32F2F'
+export const ORIGIN_COLOR = 'var(--map-origin)'
+export const DESTINATION_COLOR = 'var(--map-destination)'
 
 export interface RouteMapData {
   markers: MapMarker[]

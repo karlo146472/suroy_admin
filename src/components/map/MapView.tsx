@@ -17,7 +17,7 @@ export interface MapMarker {
   longitude: number
   /** Second line in the popup, e.g. a category or barangay. */
   subtitle?: string
-  /** Pin colour; defaults to the SUROY green. */
+  /** Pin colour; defaults to SUROY terracotta. */
   color?: string
 }
 
@@ -46,8 +46,8 @@ const MAP_STYLE = 'https://tiles.openfreemap.org/styles/liberty'
 // Material Design "location_on" glyph, same pin as the mobile app.
 const PIN_PATH =
   'M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z'
-const PIN_COLOR = '#2E7D32'
-const PIN_COLOR_SELECTED = '#FFB300'
+const PIN_COLOR = 'var(--primary)'
+const PIN_COLOR_SELECTED = 'var(--map-selected)'
 const FOCUS_ZOOM = 14
 
 function createPinElement(label: string, color: string = PIN_COLOR): HTMLDivElement {
@@ -71,13 +71,14 @@ function setPinSelected(el: HTMLElement, selected: boolean, baseColor: string = 
 function buildPopupContent(marker: MapMarker): HTMLElement {
   // Built with DOM nodes and textContent so marker text is never parsed as HTML.
   const root = document.createElement('div')
+  root.style.color = 'var(--brand-charcoal)'
   const name = document.createElement('strong')
   name.textContent = marker.name
   root.appendChild(name)
   if (marker.subtitle) {
     const sub = document.createElement('div')
     sub.textContent = marker.subtitle
-    sub.style.color = '#757575'
+    sub.style.color = 'var(--brand-muted)'
     root.appendChild(sub)
   }
   return root
@@ -204,7 +205,11 @@ export default function MapView({
         id: 'route-line',
         type: 'line',
         source: 'route-line',
-        paint: { 'line-color': PIN_COLOR, 'line-width': 3, 'line-dasharray': [2, 2] },
+        paint: {
+          'line-color': getComputedStyle(map.getContainer()).getPropertyValue('--terracotta-ink').trim(),
+          'line-width': 3,
+          'line-dasharray': [2, 2],
+        },
       })
     }
 

@@ -3,7 +3,7 @@
   min-height: 100%;
 }
 
-/* Sidebar: brand green with on-primary text. The active page is a pale pill with an accent bar. */
+/* Sidebar: charcoal with white labels and a warm active state. */
 .sidebar {
   position: fixed;
   inset: 0 auto 0 0;
@@ -12,7 +12,7 @@
   display: flex;
   flex-direction: column;
   background: var(--sidebar-bg);
-  color: var(--on-primary);
+  color: var(--on-sidebar);
   transition: transform 0.2s ease;
 }
 
@@ -22,7 +22,7 @@
   gap: var(--space-sm);
   height: var(--header-height);
   padding: 0 var(--space-md);
-  border-bottom: 1px solid color-mix(in srgb, var(--on-primary) 20%, transparent);
+  border-bottom: 1px solid color-mix(in srgb, var(--on-sidebar) 20%, transparent);
 }
 
 .sidebar__logo {
@@ -52,7 +52,7 @@
 }
 
 .sidebar .icon-button:hover {
-  background: color-mix(in srgb, var(--on-primary) 15%, transparent);
+  background: color-mix(in srgb, var(--on-sidebar) 15%, transparent);
 }
 
 .sidebar__nav {
@@ -70,7 +70,7 @@
   padding: var(--space-sm) var(--space-3);
   border-radius: var(--radius-sm);
   border-left: 3px solid transparent;
-  color: var(--on-primary);
+  color: var(--on-sidebar);
   text-decoration: none;
   font-weight: 500;
 }
@@ -82,19 +82,18 @@
 }
 
 .nav-link:hover {
-  background: color-mix(in srgb, var(--on-primary) 14%, transparent);
+  background: color-mix(in srgb, var(--on-sidebar) 14%, transparent);
 }
 
 .nav-link.active {
   background: var(--soft);
-  color: var(--primary);
-  border-left-color: var(--accent);
+  color: var(--primary-ink);
+  border-left-color: var(--selection);
   font-weight: 600;
 }
 
-/* The default focus ring is green, which disappears on a green background. */
 .sidebar :where(a, button):focus-visible {
-  outline-color: var(--on-primary);
+  outline-color: var(--accent);
 }
 
 .sidebar__scrim {
@@ -110,7 +109,7 @@
   padding: var(--space-sm) var(--space-md);
   border-radius: var(--radius-sm);
   background: var(--surface);
-  color: var(--primary);
+  color: var(--primary-ink);
   font-weight: 600;
   box-shadow: var(--shadow-lg);
   transform: translateY(-200%);
@@ -170,7 +169,7 @@
   height: 36px;
   border-radius: 50%;
   background: var(--soft);
-  color: var(--primary);
+  color: var(--primary-ink);
   overflow: hidden;
   flex-shrink: 0;
 }

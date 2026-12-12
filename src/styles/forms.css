@@ -60,7 +60,7 @@
   padding: 0 var(--space-3);
   background: var(--surface);
   color: var(--text);
-  border: 1px solid var(--border);
+  border: 1px solid var(--control-border);
   border-radius: var(--radius-sm);
   font: inherit;
 }
@@ -103,7 +103,7 @@ textarea.input {
 }
 
 .check-item input {
-  accent-color: var(--primary);
+  accent-color: var(--primary-ink);
   width: 16px;
   height: 16px;
 }
@@ -118,9 +118,9 @@ textarea.input {
   align-self: flex-start;
   min-height: var(--control-height);
   padding: 0 var(--space-md);
-  border: 1px dashed var(--primary);
+  border: 1px dashed var(--primary-ink);
   border-radius: var(--radius-sm);
-  color: var(--primary);
+  color: var(--primary-ink);
   font-weight: 500;
   cursor: pointer;
   margin-top:10px
@@ -269,7 +269,7 @@ textarea.input {
   margin-right: auto;
   align-self: center;
   font-size: var(--text-sm);
-  color: var(--primary);
+  color: var(--primary-ink);
 }
 
 .input[readonly] {
