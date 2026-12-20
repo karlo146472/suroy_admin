@@ -1,4 +1,4 @@
-import { FileUp, MapPin, Pencil, Plus, SearchX, Tags, Trash2 } from 'lucide-react'
+import { FileUp, MapPin, Pencil, Plus, SearchX, Tags, ToggleLeft, ToggleRight, Trash2 } from 'lucide-react'
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import DestinationForm from '../components/destinations/DestinationForm'
@@ -21,7 +21,7 @@ import { isStayCategory, type DestinationRecord } from '../lib/destinationTypes'
 import { SANTO_TOMAS_CENTER } from '../lib/mapDefaults'
 import { useDestinationOptions } from '../hooks/useDestinationOptions'
 import { recordFromValues, valuesFromRecord } from '../lib/destinationForm'
-import { deleteDestination, fetchDestinations, updateDestination } from '../lib/destinations'
+import { deleteDestination, fetchDestinations, setDestinationPopular, updateDestination, type ListedDestination } from '../lib/destinations'
 
 // Loaded on demand so the map library isn't part of every page's bundle.
 const MapView = lazy(() => import('../components/map/MapView'))
@@ -76,9 +76,34 @@ function RowActions({ name, onEdit, onDelete }: { name: string; onEdit: () => vo
   )
 }
 
+function PopularToggle({ destination, saving, onToggle }: {
+  destination: ListedDestination
+  saving: boolean
+  onToggle: () => void
+}) {
+  const Icon = destination.isPopular ? ToggleRight : ToggleLeft
+
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-label={`Popular on Home for ${destination.name}`}
+      aria-checked={destination.isPopular}
+      disabled={saving}
+      className={`btn btn--small${destination.isPopular ? ' btn--primary' : ''}`}
+      onClick={(event) => {
+        event.stopPropagation()
+        onToggle()
+      }}
+    >
+      <Icon size={16} aria-hidden="true" /> Popular
+    </button>
+  )
+}
+
 export default function Destinations() {
   const toast = useToast()
-  const [destinations, setDestinations] = useState<DestinationRecord[]>([])
+  const [destinations, setDestinations] = useState<ListedDestination[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [loadError, setLoadError] = useState<string | null>(null)
   const { options, error: optionsError, retry: retryOptions } = useDestinationOptions()
@@ -88,6 +113,7 @@ export default function Destinations() {
   const [selectedId, setSelectedId] = useState<number | null>(null)
   const [editingId, setEditingId] = useState<number | null>(null)
   const [deletingId, setDeletingId] = useState<number | null>(null)
+  const [savingPopular, setSavingPopular] = useState<Set<number>>(() => new Set())
   const mapSectionRef = useRef<HTMLDivElement>(null)
 
 
@@ -129,13 +155,36 @@ export default function Destinations() {
   const editing = destinations.find((d) => d.id === editingId) ?? null
   const otherNames = destinations.filter((d) => d.id !== editingId).map((d) => d.name)
 
-  const columns: Column<DestinationRecord>[] = [
+  async function togglePopular(destination: ListedDestination) {
+    if (savingPopular.has(destination.id)) return
+    setSavingPopular((ids) => new Set(ids).add(destination.id))
+    try {
+      const isPopular = await setDestinationPopular(destination.id, !destination.isPopular)
+      setDestinations((list) => list.map((item) => item.id === destination.id ? { ...item, isPopular } : item))
+      toast.success(isPopular ? `“${destination.name}” marked as popular.` : `“${destination.name}” unmarked as popular.`)
+    } catch {
+      toast.error('Could not update Popular. Please try again.')
+    } finally {
+      setSavingPopular((ids) => {
+        const remaining = new Set(ids)
+        remaining.delete(destination.id)
+        return remaining
+      })
+    }
+  }
+
+  const renderPopular = (destination: ListedDestination) => (
+    <PopularToggle destination={destination} saving={savingPopular.has(destination.id)} onToggle={() => void togglePopular(destination)} />
+  )
+
+  const columns: Column<ListedDestination>[] = [
     { key: 'name', header: 'Destination', render: (d) => <strong>{d.name}</strong> },
     { key: 'category', header: 'Category' },
     { key: 'barangay', header: 'Location', render: (d) => `${d.barangay}, Santo Tomas` },
     { key: 'entranceFee', header: 'Entrance Fee', render: (d) => isStayCategory(d.category) ? '—' : formatFee(d.entranceFee) },
     { key: 'operatingHours', header: 'Hours' },
     { key: 'status', header: 'Status', render: (d) => <StatusCell status={d.status} /> },
+    { key: 'isPopular', header: 'Popular on Home', render: renderPopular },
     {
       key: 'actions',
       header: 'Actions',
@@ -291,6 +340,7 @@ export default function Destinations() {
                 <div className="record-card__head">
                   <strong>{d.name}</strong>
                   <StatusCell status={d.status} />
+                  {renderPopular(d)}
                 </div>
                 <span className="record-card__meta">
                   <MapPin size={14} /> {d.barangay}, Santo Tomas

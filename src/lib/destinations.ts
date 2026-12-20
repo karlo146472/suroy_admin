@@ -13,6 +13,7 @@ interface DestinationRow {
   latitude: string | number | null
   longitude: string | number | null
   featured: boolean
+  is_popular: boolean
   image_url: string | null
   categories: { category_name: string } | null
   destination_activities: { activities: { activity_name: string } | null }[]
@@ -21,8 +22,10 @@ interface DestinationRow {
 
 const isName = (name: string | undefined): name is string => Boolean(name)
 
+export type ListedDestination = DestinationRecord & { isPopular: boolean }
+
 // PostgREST sends Postgres `numeric` columns as strings, so the numbers are converted here.
-function toRecord(row: DestinationRow, facilities: string[]): DestinationRecord {
+function toRecord(row: DestinationRow, facilities: string[]): ListedDestination {
   return {
     id: row.destination_id,
     name: row.name,
@@ -31,6 +34,7 @@ function toRecord(row: DestinationRow, facilities: string[]): DestinationRecord 
     entranceFee: Number(row.entrance_fee ?? 0),
     operatingHours: row.operating_hours ?? '',
     status: row.featured ? 'Featured' : 'Standard',
+    isPopular: row.is_popular,
     latitude: Number(row.latitude ?? 0),
     longitude: Number(row.longitude ?? 0),
     description: row.description ?? '',
@@ -59,12 +63,12 @@ export async function fetchDestinationNames(): Promise<string[]> {
   }
 }
 
-export async function fetchDestinations(): Promise<DestinationRecord[]> {
+export async function fetchDestinations(): Promise<ListedDestination[]> {
   const [{ data, error }, facilities] = await Promise.all([
     supabase.from('destinations')
     .select(
       `destination_id, name, barangay, description, operating_hours, entrance_fee,
-       contact_information, latitude, longitude, featured, image_url,
+       contact_information, latitude, longitude, featured, is_popular, image_url,
        categories ( category_name ),
        destination_activities ( activities ( activity_name ) ),
        destination_expenses ( expense_type, estimated_amount_php, charge_basis, description )`,
@@ -163,6 +167,17 @@ export async function updateDestination(
 ): Promise<void> {
   const { imageUrl } = await saveDestination(id, input, newImage)
   if (previousImageUrl && previousImageUrl !== imageUrl) await removeDestinationImage(previousImageUrl)
+}
+
+export async function setDestinationPopular(id: number, isPopular: boolean): Promise<boolean> {
+  const { data, error } = await supabase.from('destinations')
+    .update({ is_popular: isPopular })
+    .eq('destination_id', id)
+    .select('is_popular')
+    .maybeSingle()
+  if (error) throw error
+  if (!data) throw new Error('This destination could not be updated. Check your administrator access.')
+  return data.is_popular
 }
 
 export async function deleteDestination(id: number): Promise<void> {
