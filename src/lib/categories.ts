@@ -49,6 +49,7 @@ export async function renameCategory(id: number, name: string): Promise<void> {
 export async function deleteCategory(id: number): Promise<void> {
   const { data, error } = await supabase.from('categories').delete().eq('category_id', id).select('category_id')
   if (error?.code === '23503' || error?.code === '23001') throw new Error('Move the destinations in this category before deleting it.')
+  if (error?.code === '42501') throw new Error('Delete was denied. Sign in again with an administrator account.')
   if (error) throw error
   if (!data || data.length === 0) throw new Error('This category could not be deleted. Are you still signed in as an administrator?')
 }

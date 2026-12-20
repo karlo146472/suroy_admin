@@ -37,13 +37,10 @@ export default function Modal({ open, title, onClose, children, footer, wide = f
   return (
     <dialog
       ref={ref}
+      closedby="closerequest"
       aria-labelledby={titleId}
       className={`modal${wide ? ' modal--wide' : ''}${tone ? ` modal--${tone}` : ''}`}
       onClose={onClose}
-      onClick={(e) => {
-        // A click on the dialog element itself (not its content) is a backdrop click.
-        if (e.target === ref.current) onClose()
-      }}
     >
       <div className="modal__header">
         <div className="modal__heading">

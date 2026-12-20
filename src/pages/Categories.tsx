@@ -114,6 +114,7 @@ export default function Categories() {
   const [dialog, setDialog] = useState<{ category: CategoryRecord | null } | null>(null)
   // The category the administrator is being asked to confirm deleting.
   const [deleting, setDeleting] = useState<CategoryRecord | null>(null)
+  const [isDeleting, setIsDeleting] = useState(false)
 
   const loadCategories = useCallback(async () => {
     try {
@@ -145,16 +146,18 @@ export default function Categories() {
   }, [])
 
   const confirmDelete = async () => {
-    if (!deleting) return
+    if (!deleting || isDeleting) return
+    setIsDeleting(true)
     try {
       await deleteCategory(deleting.id)
+      toast.success(`“${deleting.name}” was deleted.`)
+      setDeleting(null)
+      await loadCategories()
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'The category could not be deleted. Please try again.')
-      return
+    } finally {
+      setIsDeleting(false)
     }
-    toast.success(`“${deleting.name}” was deleted.`)
-    setDeleting(null)
-    await loadCategories()
   }
 
   const columns: Column<CategoryRecord>[] = [
@@ -173,9 +176,15 @@ export default function Categories() {
             type="button"
             className="btn btn--small btn--danger-text"
             aria-label={`Delete ${c.name}`}
-            disabled={c.destinationCount > 0}
-            title={c.destinationCount > 0 ? 'Move or remove its destinations first.' : undefined}
-            onClick={() => setDeleting(c)}
+            disabled={isDeleting}
+            onClick={() => {
+              if (c.destinationCount > 0) {
+                const destinations = c.destinationCount === 1 ? 'destination' : 'destinations'
+                toast.error(`Move the ${c.destinationCount} ${destinations} in “${c.name}” to another category first.`)
+                return
+              }
+              setDeleting(c)
+            }}
           >
             <Trash2 size={14} /> Delete
           </button>
@@ -237,6 +246,7 @@ export default function Categories() {
         message={deleting ? `“${deleting.name}” will be permanently deleted. No destinations use it. This can't be undone.` : ''}
         confirmLabel="Delete"
         destructive
+        busy={isDeleting}
         onCancel={() => setDeleting(null)}
         onConfirm={confirmDelete}
       />
