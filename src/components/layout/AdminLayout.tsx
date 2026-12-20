@@ -17,6 +17,9 @@ export default function AdminLayout() {
 
   useDocumentTitle(`${title} · SUROY Admin`)
 
+  // Returning to a narrow viewport should start with the drawer closed.
+  if (!drawerMode && sidebarOpen) setSidebarOpen(false)
+
   // On every route change: close the mobile drawer, and tell screen readers where they are.
   if (pathname !== lastPath) {
     setLastPath(pathname)
@@ -28,15 +31,19 @@ export default function AdminLayout() {
   const wasOpen = useRef(false)
   useEffect(() => {
     if (sidebarOpen) document.querySelector<HTMLElement>('.sidebar__close')?.focus()
-    else if (wasOpen.current) document.querySelector<HTMLElement>('.header__menu')?.focus()
+    else if (wasOpen.current) {
+      const target = drawerMode ? '.header__menu' : '#sidebar a[aria-current="page"]'
+      document.querySelector<HTMLElement>(target)?.focus({ preventScroll: true })
+    }
     wasOpen.current = sidebarOpen
-  }, [sidebarOpen])
+  }, [drawerMode, sidebarOpen])
 
   return (
     <div className="admin-shell">
       <a
         href="#main-content"
         className="skip-link"
+        inert={drawerMode && sidebarOpen}
         onClick={(e) => {
           // Focus the page area directly rather than changing the address with a #hash.
           e.preventDefault()
@@ -46,7 +53,7 @@ export default function AdminLayout() {
         Skip to main content
       </a>
       {/* While the drawer is closed (or hidden off-screen) its links must not be reachable by keyboard. */}
-      <Sidebar open={sidebarOpen} inert={drawerMode && !sidebarOpen} onClose={() => setSidebarOpen(false)} />
+      <Sidebar open={drawerMode && sidebarOpen} inert={drawerMode && !sidebarOpen} onClose={() => setSidebarOpen(false)} />
       {/* While the drawer is open, keyboard focus stays inside it. */}
       <div className="admin-main" inert={drawerMode && sidebarOpen}>
         <Header menuOpen={sidebarOpen} onMenuClick={() => setSidebarOpen(true)} />

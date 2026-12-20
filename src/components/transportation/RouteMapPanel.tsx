@@ -1,3 +1,4 @@
+import { displayName } from '../../lib/destinationDisplay'
 import { lazy, Suspense, useMemo } from 'react'
 import type { DestinationRecord } from '../../lib/destinationTypes'
 import { SANTO_TOMAS_CENTER } from '../../lib/mapDefaults'
@@ -42,13 +43,13 @@ export default function RouteMapPanel({ route, destinations }: RouteMapPanelProp
       </div>
       <div className="route-info" aria-live="polite">
         {!route || !data ? (
-          <span>Select a route in the table to see it on the map.</span>
+          <span>Select a route to view it on the map.</span>
         ) : (
           <>
             <ul className="route-legend">
               <LegendItem color={ORIGIN_COLOR}>{`Origin: ${ROUTE_ORIGIN}`}</LegendItem>
               <LegendItem color={DESTINATION_COLOR}>
-                {`Destination: ${route.destinationName}${data.hasDestination ? '' : ' (no longer exists)'}`}
+                {`Destination: ${displayName(route.destinationName)}${data.hasDestination ? '' : ' (no longer exists)'}`}
               </LegendItem>
             </ul>
             <span className="route-info__note">

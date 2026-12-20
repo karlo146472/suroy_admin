@@ -1,3 +1,4 @@
+import { displayName } from './destinationDisplay'
 import type { MapMarker } from '../components/map/MapView'
 import type { DestinationRecord } from './destinationTypes'
 import { SANTO_TOMAS_CENTER } from './mapDefaults'
@@ -24,7 +25,7 @@ export function getRouteMapData(route: RouteRecord, destinations: DestinationRec
   if (destination) {
     markers.push({
       id: 'destination',
-      name: destination.name,
+      name: displayName(destination.name),
       subtitle: `Destination · ${destination.category} · ${destination.barangay}`,
       color: DESTINATION_COLOR,
       latitude: destination.latitude,

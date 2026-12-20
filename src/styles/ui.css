@@ -1,3 +1,9 @@
+/* Informational map labels must not intercept clicks on adjacent pins. */
+.pin-info .maplibregl-popup-content {
+  pointer-events: none;
+  overflow-wrap: anywhere;
+}
+
 /* Page header */
 .page-header {
   display: flex;
@@ -20,7 +26,19 @@
 
 .page-header__actions {
   display: flex;
+  flex-wrap: wrap;
+  max-width: 100%;
   gap: var(--space-sm);
+}
+
+@media (max-width: 480px) {
+  .page-header__actions {
+    width: 100%;
+  }
+
+  .page-header__actions > .btn {
+    flex: 1 1 100%;
+  }
 }
 
 /* Surfaces: every card-like box shares one background, border and corner radius. */
@@ -833,6 +851,33 @@ a.btn {
 }
 
 /* Destinations map and selectable rows */
+.log-results {
+  scroll-margin-top: 80px;
+}
+
+.destinations-table .data-table {
+  table-layout: fixed;
+}
+
+.destinations-table .data-table :is(th, td) {
+  padding-inline: var(--space-sm);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.destinations-table th:nth-child(1) { width: 17%; }
+.destinations-table th:nth-child(2) { width: 10%; }
+.destinations-table th:nth-child(4) { width: 10%; }
+.destinations-table th:nth-child(5) { width: 12%; }
+.destinations-table th:nth-child(6) { width: 10%; }
+.destinations-table th:nth-child(7) { width: 116px; }
+.destinations-table th:last-child { width: 194px; }
+
+@container (max-width: 960px) {
+  .destinations-table { display: none; }
+  .destinations-cards { display: grid; }
+}
+
 .destinations-map {
   position: relative;
   height: 340px;

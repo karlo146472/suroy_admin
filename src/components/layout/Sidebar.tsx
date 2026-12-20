@@ -21,6 +21,15 @@ export default function Sidebar({ open, inert, onClose }: SidebarProps) {
         inert={inert}
         onKeyDown={(e) => {
           if (e.key === 'Escape' && open) onClose()
+          if (open && e.key === 'Tab') {
+            const items = e.currentTarget.querySelectorAll<HTMLElement>('button, a[href]')
+            const first = items[0]
+            const last = items[items.length - 1]
+            if (e.target === (e.shiftKey ? first : last)) {
+              e.preventDefault()
+              ;(e.shiftKey ? last : first).focus()
+            }
+          }
         }}
       >
         <div className="sidebar__brand">

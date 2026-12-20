@@ -1,3 +1,4 @@
+import { destinationSearchKey, displayName } from '../lib/destinationDisplay'
 import { ArrowRight, Clock, Pencil, Plus, SearchX, Trash2 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import RouteForm from '../components/transportation/RouteForm'
@@ -48,13 +49,13 @@ const formatDuration = (route: RouteRecord) => route.duration ? route.duration +
 function RouteName({ route }: { route: RouteRecord }) {
   return (
     <span className="route-name">
-      {ROUTE_ORIGIN} <ArrowRight size={14} aria-label="to" /> {route.destinationName}
+      {ROUTE_ORIGIN} <ArrowRight size={14} aria-label="to" /> {displayName(route.destinationName)}
     </span>
   )
 }
 
 function RowActions({ route, onEdit, onDelete }: { route: RouteRecord; onEdit: () => void; onDelete: () => void }) {
-  const label = `${route.destinationName} by ${route.transportType}`
+  const label = `${displayName(route.destinationName)} by ${route.transportType}`
   return (
     <div className="row-actions">
       <button
@@ -139,7 +140,7 @@ export default function Transportation() {
     [routes],
   )
   const typeOptions = transportTypes.map((t) => ({ value: t, label: t }))
-  const destinationChoices = useMemo(() => destinations.map((d) => ({ id: d.id, name: d.name })), [destinations])
+  const destinationChoices = useMemo(() => destinations.map((d) => ({ id: d.id, name: displayName(d.name) })), [destinations])
 
   const editing = routes.find((r) => r.id === editingId) ?? null
   const deleting = routes.find((r) => r.id === deletingId) ?? null
@@ -159,11 +160,11 @@ export default function Transportation() {
   ]
 
   const filtered = useMemo(() => {
-    const query = search.trim().toLowerCase()
+    const query = destinationSearchKey(search)
     return routes.filter(
       (r) =>
         (!type || r.transportType === type) &&
-        (!query || `${r.destinationName} ${r.transportType}`.toLowerCase().includes(query)),
+        (!query || destinationSearchKey(`${r.destinationName} ${r.transportType}`).includes(query)),
     )
   }, [routes, search, type])
 

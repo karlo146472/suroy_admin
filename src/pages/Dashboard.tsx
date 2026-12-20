@@ -1,3 +1,4 @@
+import { displayName } from '../lib/destinationDisplay'
 import { Bus, MapPinned, Users } from 'lucide-react'
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
@@ -34,7 +35,7 @@ export default function Dashboard() {
     () =>
       (data?.destinations ?? []).map((d) => ({
         id: d.id,
-        name: d.name,
+        name: displayName(d.name),
         subtitle: `${d.category} · ${d.barangay}`,
         latitude: d.latitude,
         longitude: d.longitude,

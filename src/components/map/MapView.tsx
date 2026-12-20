@@ -50,6 +50,12 @@ const PIN_COLOR = 'var(--primary)'
 const PIN_COLOR_SELECTED = 'var(--map-selected)'
 const FOCUS_ZOOM = 14
 
+// Candidate displacements in CSS pixels, nearest first, bounded to keep leaders short.
+const pinOffsets = Array.from({ length: 25 * 25 }, (_, index) => ({
+  dx: (index % 25 - 12) * 12,
+  dy: (Math.floor(index / 25) - 12) * 12,
+})).sort((a, b) => Math.hypot(a.dx, a.dy) - Math.hypot(b.dx, b.dy))
+
 function createPinElement(label: string, color: string = PIN_COLOR): HTMLDivElement {
   const el = document.createElement('div')
   el.style.cursor = 'pointer'
@@ -139,7 +145,7 @@ export default function MapView({
     markers.forEach((marker) => {
       const el = createPinElement(marker.name, marker.color)
       el.addEventListener('click', () => onMarkerClickRef.current?.(marker))
-      const popup = new maplibregl.Popup({ offset: [0, -34], closeButton: false }).setDOMContent(
+      const popup = new maplibregl.Popup({ offset: [0, -34], closeButton: false, className: 'pin-info' }).setDOMContent(
         buildPopupContent(marker),
       )
       const instance = new maplibregl.Marker({ element: el, anchor: 'bottom' })
@@ -157,7 +163,63 @@ export default function MapView({
       map.jumpTo({ center: [markers[0].longitude, markers[0].latitude], zoom: FOCUS_ZOOM })
     }
 
+    // Keep the actual coordinates for selection and connect displaced pins to them.
+    const layoutPins = () => {
+      const container = map.getContainer()
+      const { clientWidth: width, clientHeight: height } = container
+      const frame = container.getBoundingClientRect()
+      const controls = Array.from(container.querySelectorAll('.maplibregl-ctrl')).map(c => c.getBoundingClientRect())
+      const occupied: { x: number; y: number }[] = []
+      instances.forEach(instance => {
+        const point = map.project(instance.getLngLat())
+        // Do not pull off-screen locations back into view after a pan or zoom.
+        if (point.x < 0 || point.x > width || point.y < 0 || point.y > height) {
+          instance.setOffset([0, 0])
+          instance.getPopup()?.setOffset([0, -34])
+          instance.getElement().querySelector('.pin-leader')?.remove()
+          return
+        }
+        // A bottom-anchored pin occupies 36px above its point and 18px on each side.
+        const fits = (x: number, y: number) =>
+          x >= 20 && x <= width - 20 && y >= 38 && y <= height - 2 &&
+          !controls.some(r => frame.left + x + 20 > r.left && frame.left + x - 20 < r.right &&
+            frame.top + y + 2 > r.top && frame.top + y - 38 < r.bottom)
+        // If no nearby slot is free, prefer overlap to blocking controls.
+        const safe = ({ dx, dy }: typeof pinOffsets[number]) => fits(point.x + dx, point.y + dy)
+        const { dx, dy } = pinOffsets.find(offset => safe(offset) && !occupied.some(p =>
+          Math.abs(p.x - point.x - offset.dx) < 36 && Math.abs(p.y - point.y - offset.dy) < 36
+        )) ?? pinOffsets.find(safe) ?? { dx: 0, dy: 0 }
+        occupied.push({ x: point.x + dx, y: point.y + dy })
+        instance.setOffset([dx, dy])
+        // Keep labels above the pin where possible, otherwise open below it.
+        instance.getPopup()?.setMaxWidth(Math.min(240, Math.floor(width / 2) - 4) + 'px').setOffset({
+          bottom: [dx, dy - 34], 'bottom-left': [dx, dy - 34], 'bottom-right': [dx, dy - 34],
+          top: [dx, dy], 'top-left': [dx, dy], 'top-right': [dx, dy],
+          left: [dx + 16, dy - 18], right: [dx - 16, dy - 18], center: [dx, dy],
+        })
+        const el = instance.getElement()
+        el.querySelector('.pin-leader')?.remove()
+        if (dx || dy) {
+          const line = document.createElement('span')
+          line.className = 'pin-leader'
+          Object.assign(line.style, {
+            position: 'absolute', left: '50%', bottom: '0', height: '2px',
+            background: 'var(--primary)', pointerEvents: 'none', transformOrigin: 'left center',
+            width: Math.hypot(dx, dy) + 'px', transform: 'rotate(' + Math.atan2(-dy, -dx) + 'rad)',
+          })
+          el.appendChild(line)
+        }
+      })
+    }
+    layoutPins()
+    map.on('moveend', layoutPins)
+    map.on('resize', layoutPins)
+    const controlsObserver = new ResizeObserver(layoutPins)
+    map.getContainer().querySelectorAll('.maplibregl-ctrl').forEach(c => controlsObserver.observe(c))
     return () => {
+      controlsObserver.disconnect()
+      map.off('resize', layoutPins)
+      map.off('moveend', layoutPins)
       instances.forEach((m) => m.remove())
       instances.clear()
     }

@@ -160,6 +160,30 @@ export default function Categories() {
     }
   }
 
+  const categoryActions = (c: CategoryRecord) => (
+    <div className="row-actions">
+      <button type="button" className="btn btn--small" aria-label={`Edit ${c.name}`} onClick={() => setDialog({ category: c })}>
+        <Pencil size={14} /> Edit
+      </button>
+      <button
+        type="button"
+        className="btn btn--small btn--danger-text"
+        aria-label={`Delete ${c.name}`}
+        disabled={isDeleting}
+        onClick={() => {
+          if (c.destinationCount > 0) {
+            const destinations = c.destinationCount === 1 ? 'destination' : 'destinations'
+            toast.error(`Move the ${c.destinationCount} ${destinations} in “${c.name}” to another category first.`)
+            return
+          }
+          setDeleting(c)
+        }}
+      >
+        <Trash2 size={14} /> Delete
+      </button>
+    </div>
+  )
+
   const columns: Column<CategoryRecord>[] = [
     { key: 'name', header: 'Category', render: (c) => <strong>{c.name}</strong> },
     { key: 'destinations', header: 'Destinations', render: (c) => c.destinationCount },
@@ -167,29 +191,7 @@ export default function Categories() {
       key: 'actions',
       header: 'Actions',
       align: 'right',
-      render: (c) => (
-        <div className="row-actions">
-          <button type="button" className="btn btn--small" aria-label={`Edit ${c.name}`} onClick={() => setDialog({ category: c })}>
-            <Pencil size={14} /> Edit
-          </button>
-          <button
-            type="button"
-            className="btn btn--small btn--danger-text"
-            aria-label={`Delete ${c.name}`}
-            disabled={isDeleting}
-            onClick={() => {
-              if (c.destinationCount > 0) {
-                const destinations = c.destinationCount === 1 ? 'destination' : 'destinations'
-                toast.error(`Move the ${c.destinationCount} ${destinations} in “${c.name}” to another category first.`)
-                return
-              }
-              setDeleting(c)
-            }}
-          >
-            <Trash2 size={14} /> Delete
-          </button>
-        </div>
-      ),
+      render: categoryActions,
     },
   ]
 
@@ -230,14 +232,31 @@ export default function Categories() {
           }
         />
       ) : (
-        <DataTable
-          label="Categories"
-          columns={columns}
-          rows={categories}
-          getRowKey={(c) => c.id}
-          emptyTitle="No categories yet"
-          emptyDescription="Add a category to start grouping destinations."
-        />
+        <>
+          <div className={categories.length ? 'responsive-table' : undefined}>
+            <DataTable
+              label="Categories"
+              columns={columns}
+              rows={categories}
+              getRowKey={(c) => c.id}
+              emptyTitle="No categories yet"
+              emptyDescription="Add a category to start grouping destinations."
+            />
+          </div>
+          {categories.length > 0 && (
+            <ul className="card-list">
+              {categories.map(c => (
+                <li key={c.id} className="record-card">
+                  <strong>{c.name}</strong>
+                  <span className="record-card__meta">
+                    {c.destinationCount} {c.destinationCount === 1 ? 'destination' : 'destinations'}
+                  </span>
+                  {categoryActions(c)}
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
       )}
 
       <ConfirmDialog

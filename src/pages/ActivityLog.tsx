@@ -1,5 +1,5 @@
 import { Clock, Lock, SearchX } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   DataTable,
   EmptyState,
@@ -62,6 +62,7 @@ export default function ActivityLog() {
   const [moduleName, setModuleName] = useState('')
   const [from, setFrom] = useState('')
   const [to, setTo] = useState('')
+  const results = useRef<HTMLDivElement>(null)
   const [page, setPage] = useState(1)
 
   useEffect(() => {
@@ -217,7 +218,7 @@ export default function ActivityLog() {
           }
         />
       ) : (
-        <>
+        <div ref={results} className="log-results" tabIndex={-1} role="region" aria-label={`Activity results, page ${currentPage}`}>
           <div className="responsive-table">
             <DataTable label="Activity log" columns={columns} rows={pageRows} getRowKey={(e) => e.id} />
           </div>
@@ -238,8 +239,14 @@ export default function ActivityLog() {
               </li>
             ))}
           </ul>
-          <Pagination page={currentPage} pageSize={PAGE_SIZE} total={filtered.length} onPageChange={setPage} />
-        </>
+          <Pagination page={currentPage} pageSize={PAGE_SIZE} total={filtered.length} onPageChange={next => {
+            setPage(next)
+            requestAnimationFrame(() => {
+              results.current?.focus({ preventScroll: true })
+              results.current?.scrollIntoView({ block: 'start' })
+            })
+          }} />
+        </div>
       )}
     </>
   )

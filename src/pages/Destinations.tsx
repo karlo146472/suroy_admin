@@ -1,3 +1,4 @@
+import { destinationSearchKey, displayHours, displayLocation, displayName, possibleDuplicates } from '../lib/destinationDisplay'
 import { FileUp, MapPin, Pencil, Plus, SearchX, Tags, ToggleLeft, ToggleRight, Trash2 } from 'lucide-react'
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
@@ -87,7 +88,7 @@ function PopularToggle({ destination, saving, onToggle }: {
     <button
       type="button"
       role="switch"
-      aria-label={`Popular on Home for ${destination.name}`}
+      aria-label={`Popular on Home for ${displayName(destination.name)}`}
       aria-checked={destination.isPopular}
       disabled={saving}
       className={`btn btn--small${destination.isPopular ? ' btn--primary' : ''}`}
@@ -177,12 +178,20 @@ export default function Destinations() {
     <PopularToggle destination={destination} saving={savingPopular.has(destination.id)} onToggle={() => void togglePopular(destination)} />
   )
 
+  const duplicates = useMemo(() => possibleDuplicates(destinations), [destinations])
+  const destinationLabel = (d: ListedDestination) => (
+    <strong>
+      {displayName(d.name)}
+      {duplicates.has(d.id) && <small style={{ display: 'block' }}>Possible duplicate</small>}
+    </strong>
+  )
+
   const columns: Column<ListedDestination>[] = [
-    { key: 'name', header: 'Destination', render: (d) => <strong>{d.name}</strong> },
+    { key: 'name', header: 'Destination', render: (d) => destinationLabel(d) },
     { key: 'category', header: 'Category' },
-    { key: 'barangay', header: 'Location', render: (d) => `${d.barangay}, Santo Tomas` },
+    { key: 'barangay', header: 'Location', render: (d) => displayLocation(d.barangay) },
     { key: 'entranceFee', header: 'Entrance Fee', render: (d) => isStayCategory(d.category) ? '—' : formatFee(d.entranceFee) },
-    { key: 'operatingHours', header: 'Hours' },
+    { key: 'operatingHours', header: 'Hours', render: (d) => displayHours(d.operatingHours) },
     { key: 'status', header: 'Status', render: (d) => <StatusCell status={d.status} /> },
     { key: 'isPopular', header: 'Popular on Home', render: renderPopular },
     {
@@ -190,18 +199,18 @@ export default function Destinations() {
       header: 'Actions',
       align: 'right',
       render: (d) => (
-        <RowActions name={d.name} onEdit={() => setEditingId(d.id)} onDelete={() => setDeletingId(d.id)} />
+        <RowActions name={displayName(d.name)} onEdit={() => setEditingId(d.id)} onDelete={() => setDeletingId(d.id)} />
       ),
     },
   ]
 
   const filtered = useMemo(() => {
-    const query = search.trim().toLowerCase()
+    const query = destinationSearchKey(search)
     return destinations.filter(
       (d) =>
         (!category || d.category === category) &&
         (!status || d.status === status) &&
-        (!query || `${d.name} ${d.barangay} ${d.category}`.toLowerCase().includes(query)),
+        (!query || destinationSearchKey(`${d.name} ${d.barangay} ${d.category}`).includes(query)),
     )
   }, [destinations, search, category, status])
 
@@ -212,7 +221,7 @@ export default function Destinations() {
     () =>
       filtered.map((d) => ({
         id: d.id,
-        name: d.name,
+        name: displayName(d.name),
         subtitle: `${d.category} · ${d.barangay}`,
         latitude: d.latitude,
         longitude: d.longitude,
@@ -311,7 +320,7 @@ export default function Destinations() {
               />
             </Suspense>
           </div>
-          <div className="responsive-table">
+          <div className="responsive-table destinations-table">
             <DataTable label="Destinations"
               columns={columns}
               rows={filtered}
@@ -320,7 +329,7 @@ export default function Destinations() {
               onRowClick={selectFromList}
             />
           </div>
-          <ul className="card-list">
+          <ul className="card-list destinations-cards">
             {filtered.map((d) => (
               <li
                 key={d.id}
@@ -338,20 +347,20 @@ export default function Destinations() {
                 }}
               >
                 <div className="record-card__head">
-                  <strong>{d.name}</strong>
+                  {destinationLabel(d)}
                   <StatusCell status={d.status} />
                   {renderPopular(d)}
                 </div>
                 <span className="record-card__meta">
-                  <MapPin size={14} /> {d.barangay}, Santo Tomas
+                  <MapPin size={14} /> {displayLocation(d.barangay)}
                 </span>
                 <div className="record-card__row">
                   <span>{d.category}</span>
                   {!isStayCategory(d.category) && <span>{formatFee(d.entranceFee)}</span>}
                 </div>
                 <div className="record-card__row">
-                  <span className="record-card__meta">{d.operatingHours}</span>
-                  <RowActions name={d.name} onEdit={() => setEditingId(d.id)} onDelete={() => setDeletingId(d.id)} />
+                  <span className="record-card__meta">{displayHours(d.operatingHours)}</span>
+                  <RowActions name={displayName(d.name)} onEdit={() => setEditingId(d.id)} onDelete={() => setDeletingId(d.id)} />
                 </div>
               </li>
             ))}

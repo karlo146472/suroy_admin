@@ -106,14 +106,19 @@ export default function RoutesForm({ formId, destinations, existingRoutes, onSub
   }
 
   return (
-    <form id={formId} ref={formRef} className="form-stack" onSubmit={handleSubmit} noValidate>
+    <form id={formId} ref={formRef} className="form-stack route-fields" onSubmit={handleSubmit} noValidate>
       <section className="form-card">
         <h2 className="form-card__title">Destination and ways of getting there</h2>
         <div className="form-grid">
           <FormField label="Origin" hint="Every route starts from the town center.">
             {(c) => <input {...c} className="input" type="text" value={ROUTE_ORIGIN} readOnly />}
           </FormField>
-          <FormField label="Destination" required error={submitted ? errors.destinationId : undefined}>
+          <FormField
+            label="Destination"
+            required
+            hint={destinations.find(d => String(d.id) === destinationId)?.name}
+            error={submitted ? errors.destinationId : undefined}
+          >
             {(c) => (
               <select {...c} className="input" value={destinationId} onChange={changeDestination}>
                 <option value="">Select a destination</option>
