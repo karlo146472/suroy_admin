@@ -1,256 +1,209 @@
-import * as maplibregl from 'maplibre-gl'
-// Vite bundles the worker as its own file and gives back its URL (the "?worker&url" part).
-import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
-import 'maplibre-gl/dist/maplibre-gl.css'
-import { useEffect, useRef } from 'react'
-
-// MapLibre draws every tile in a background worker and, by default, looks for that worker file next to its own
-// code. In the production build the library is folded into another file, so that guess points at a file that does
-// not exist (on Vercel it returns the app's HTML page), the worker never starts, and the map stays white with only
-// the pins. Naming the bundled worker explicitly fixes that. It works in `npm run dev` too.
-maplibregl.setWorkerUrl(workerUrl)
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { loadGoogleMaps } from '../../lib/googleMaps'
 
 export interface MapMarker {
   id: string | number
   name: string
   latitude: number
   longitude: number
-  /** Second line in the popup, e.g. a category or barangay. */
   subtitle?: string
-  /** Pin colour; defaults to SUROY terracotta. */
   color?: string
 }
 
 interface MapViewProps {
   markers: MapMarker[]
-  /** [longitude, latitude] shown when there are no markers. */
   center: [number, number]
   zoom?: number
   height?: number | string
-  /** Names the map for screen readers. */
   label?: string
-  /** Marker to highlight and focus; its popup is opened and the map flies to it. */
   selectedId?: string | number | null
   onMarkerClick?: (marker: MapMarker) => void
-  /** Location picker: a single pin the user can place by clicking the map or by dragging. */
   pin?: { latitude: number; longitude: number } | null
-  /** When set, the map is in picker mode: clicks and pin drags report the new position. */
   onPinChange?: (latitude: number, longitude: number) => void
-  /** A dashed line through these [longitude, latitude] points, e.g. between a route's ends. */
   line?: [number, number][] | null
 }
 
-// Same free OpenFreeMap style (OSM data, no API key) used by the mobile app.
-const MAP_STYLE = 'https://tiles.openfreemap.org/styles/liberty'
-
-// Material Design "location_on" glyph, same pin as the mobile app.
-const PIN_PATH =
-  'M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z'
-const PIN_COLOR = 'var(--primary)'
-const PIN_COLOR_SELECTED = 'var(--map-selected)'
 const FOCUS_ZOOM = 14
 
-function createPinElement(label: string, color: string = PIN_COLOR): HTMLDivElement {
-  const el = document.createElement('div')
-  el.style.cursor = 'pointer'
-  el.setAttribute('role', 'button')
-  el.setAttribute('aria-label', label)
-  el.innerHTML = `<svg width="36" height="36" viewBox="0 0 24 24" style="display:block;transform-origin:bottom center;transition:transform .15s"><path fill="${color}" d="${PIN_PATH}"/></svg>`
-  return el
+type Libraries = Awaited<ReturnType<typeof loadGoogleMaps>>
+type MapRuntime = { map: google.maps.Map; popup: google.maps.InfoWindow; libraries: Libraries }
+
+function positionFor(marker: { latitude: number; longitude: number }) {
+  return { lat: marker.latitude, lng: marker.longitude }
 }
 
-function setPinSelected(el: HTMLElement, selected: boolean, baseColor: string = PIN_COLOR) {
-  const svg = el.querySelector('svg')
-  const path = el.querySelector('path')
-  if (!svg || !path) return
-  path.setAttribute('fill', selected ? PIN_COLOR_SELECTED : baseColor)
-  svg.style.transform = selected ? 'scale(1.3)' : 'scale(1)'
-  el.style.zIndex = selected ? '1' : ''
-}
-
-function buildPopupContent(marker: MapMarker): HTMLElement {
-  // Built with DOM nodes and textContent so marker text is never parsed as HTML.
-  const root = document.createElement('div')
-  root.style.color = 'var(--brand-charcoal)'
+function popupContent(marker: MapMarker) {
+  const content = document.createElement('div')
+  content.style.color = 'var(--brand-charcoal)'
   const name = document.createElement('strong')
   name.textContent = marker.name
-  root.appendChild(name)
+  content.append(name)
   if (marker.subtitle) {
-    const sub = document.createElement('div')
-    sub.textContent = marker.subtitle
-    sub.style.color = 'var(--brand-muted)'
-    root.appendChild(sub)
+    const subtitle = document.createElement('div')
+    subtitle.textContent = marker.subtitle
+    content.append(subtitle)
   }
-  return root
+  return content
+}
+
+function pinColor(color: string | undefined, fallback: string) {
+  const token = color?.match(/^var\((--[\w-]+)\)$/)?.[1]
+  if (color && !token) return color
+  return getComputedStyle(document.documentElement).getPropertyValue(token ?? fallback).trim() || '#bd623f'
 }
 
 export default function MapView({
-  markers,
-  center,
-  zoom = 11,
-  height = 420,
-  label = 'Map',
-  selectedId = null,
-  onMarkerClick,
-  pin = null,
-  onPinChange,
-  line = null,
+  markers, center, zoom = 11, height = 420, label = 'Map', selectedId = null,
+  onMarkerClick, pin = null, onPinChange, line = null,
 }: MapViewProps) {
-  const containerRef = useRef<HTMLDivElement>(null)
-  const mapRef = useRef<maplibregl.Map | null>(null)
-  const instancesRef = useRef(new Map<string | number, maplibregl.Marker>())
-  const pinMarkerRef = useRef<maplibregl.Marker | null>(null)
-  const flownToRef = useRef<string | number | null>(null)
-  const onMarkerClickRef = useRef(onMarkerClick)
-  const onPinChangeRef = useRef(onPinChange)
+  const container = useRef<HTMLDivElement>(null)
+  const initialView = useRef({ center: { lat: center[1], lng: center[0] }, zoom })
+  const callbacks = useRef({ onMarkerClick, onPinChange })
+  const instances = useRef(new Map<MapMarker['id'], google.maps.marker.AdvancedMarkerElement>())
+  const picker = useRef<google.maps.marker.AdvancedMarkerElement | null>(null)
+  const previousSelection = useRef<MapMarker['id'] | null>(null)
+  const [runtime, setRuntime] = useState<MapRuntime | null>(null)
+  const [error, setError] = useState<string>()
+  const picking = Boolean(onPinChange)
 
   useEffect(() => {
-    onMarkerClickRef.current = onMarkerClick
-    onPinChangeRef.current = onPinChange
-  })
+    callbacks.current = { onMarkerClick, onPinChange }
+  }, [onMarkerClick, onPinChange])
 
-  // Create the map once.
   useEffect(() => {
-    if (!containerRef.current) return
-    const map = new maplibregl.Map({ container: containerRef.current, style: MAP_STYLE, center, zoom })
-    map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right')
-    map.on('click', (e) => onPinChangeRef.current?.(e.lngLat.lat, e.lngLat.lng))
-    if (onPinChangeRef.current) map.getCanvas().style.cursor = 'crosshair'
-    mapRef.current = map
-    // The container can be hidden or resized after creation (e.g. inside a modal that opens later).
-    const observer = new ResizeObserver(() => map.resize())
-    observer.observe(containerRef.current)
+    const element = container.current
+    if (!element) return
+    let active = true
+    let click: google.maps.MapsEventListener | undefined
+    void loadGoogleMaps().then((libraries) => {
+      if (!active) return
+      const map = new libraries.maps.Map(element, { ...initialView.current, mapId: libraries.mapId })
+      const popup = new libraries.maps.InfoWindow()
+      click = map.addListener('click', (event: google.maps.MapMouseEvent) => {
+        if (event.latLng) callbacks.current.onPinChange?.(event.latLng.lat(), event.latLng.lng())
+      })
+      setRuntime({ map, popup, libraries })
+    }).catch((reason: unknown) => {
+      if (active) setError(reason instanceof Error ? reason.message : 'Google Maps could not load.')
+    })
     return () => {
-      observer.disconnect()
-      map.remove()
-      mapRef.current = null
-      pinMarkerRef.current = null
+      active = false
+      click?.remove()
     }
-    // Initial view only; later changes to center/zoom don't recreate the map.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  // Keep markers in sync with the `markers` prop.
   useEffect(() => {
-    const map = mapRef.current
-    if (!map) return
-    const instances = instancesRef.current
-
-    markers.forEach((marker) => {
-      const el = createPinElement(marker.name, marker.color)
-      el.addEventListener('click', () => onMarkerClickRef.current?.(marker))
-      const popup = new maplibregl.Popup({ offset: [0, -34], closeButton: false }).setDOMContent(
-        buildPopupContent(marker),
-      )
-      const instance = new maplibregl.Marker({ element: el, anchor: 'bottom' })
-        .setLngLat([marker.longitude, marker.latitude])
-        .setPopup(popup)
-        .addTo(map)
-      instances.set(marker.id, instance)
-    })
-
+    if (!runtime) return
+    const { map, popup, libraries } = runtime
+    const pins = instances.current
+    const listeners: google.maps.MapsEventListener[] = []
+    const markerCleanups: (() => void)[] = []
+    const bounds = new libraries.core.LatLngBounds()
+    for (const place of markers) {
+      const position = positionFor(place)
+      const marker = new libraries.marker.AdvancedMarkerElement({ position, map, title: place.name, gmpClickable: true })
+      const openMarker = () => {
+        popup.setContent(popupContent(place))
+        popup.open({ map, anchor: marker, shouldFocus: false })
+        callbacks.current.onMarkerClick?.(place)
+      }
+      marker.addEventListener('gmp-click', openMarker)
+      markerCleanups.push(() => marker.removeEventListener('gmp-click', openMarker))
+      pins.set(place.id, marker)
+      bounds.extend(position)
+    }
     if (markers.length > 1) {
-      const bounds = new maplibregl.LngLatBounds()
-      markers.forEach((m) => bounds.extend([m.longitude, m.latitude]))
-      map.fitBounds(bounds, { padding: 60, maxZoom: 14, duration: 0 })
+      map.fitBounds(bounds, 60)
+      listeners.push(google.maps.event.addListenerOnce(map, 'idle', () => {
+        if ((map.getZoom() ?? FOCUS_ZOOM) > FOCUS_ZOOM) map.setZoom(FOCUS_ZOOM)
+      }))
     } else if (markers.length === 1) {
-      map.jumpTo({ center: [markers[0].longitude, markers[0].latitude], zoom: FOCUS_ZOOM })
+      map.moveCamera({ center: positionFor(markers[0]), zoom: FOCUS_ZOOM })
     }
-
     return () => {
-      instances.forEach((m) => m.remove())
-      instances.clear()
+      popup.close()
+      listeners.forEach((listener) => listener.remove())
+      markerCleanups.forEach((cleanup) => cleanup())
+      pins.forEach((marker) => { marker.map = null })
+      pins.clear()
     }
-  }, [markers])
+  }, [runtime, markers])
 
-  // Highlight the selected marker, open its popup, and fly to it when the selection changes.
   useEffect(() => {
-    const map = mapRef.current
-    if (!map) return
+    if (!runtime) return
+    const { map, popup, libraries } = runtime
+    for (const place of markers) {
+      const marker = instances.current.get(place.id)
+      if (!marker) continue
+      const selected = selectedId === place.id
+      const background = pinColor(selected ? 'var(--map-selected)' : place.color, '--primary')
+      marker.replaceChildren(new libraries.marker.PinElement({ background, scale: selected ? 1.25 : 1 }))
+      marker.zIndex = selected ? 1 : null
+      if (selected) {
+        popup.setContent(popupContent(place))
+        popup.open({ map, anchor: marker, shouldFocus: false })
+        if (previousSelection.current !== selectedId) {
+          map.panTo(positionFor(place))
+          map.setZoom(Math.max(map.getZoom() ?? FOCUS_ZOOM, FOCUS_ZOOM))
+        }
+      }
+    }
+    if (selectedId === null && previousSelection.current !== null) popup.close()
+    previousSelection.current = selectedId
+  }, [runtime, markers, selectedId])
 
-    instancesRef.current.forEach((instance, id) => {
-      const isSelected = id === selectedId
-      setPinSelected(instance.getElement(), isSelected, markers.find((m) => m.id === id)?.color)
-      const popup = instance.getPopup()
-      if (popup && popup.isOpen() !== isSelected) instance.togglePopup()
+  useEffect(() => {
+    if (!runtime || !picking) return
+    runtime.map.setOptions({ draggableCursor: 'crosshair', clickableIcons: false })
+    return () => runtime.map.setOptions({ draggableCursor: null, clickableIcons: true })
+  }, [runtime, picking])
+
+  useEffect(() => {
+    if (!runtime) return
+    const { libraries } = runtime
+    const marker = new libraries.marker.AdvancedMarkerElement({
+      title: 'Selected location', gmpDraggable: picking,
     })
-
-    const selected = selectedId === null ? undefined : instancesRef.current.get(selectedId)
-    if (selected && flownToRef.current !== selectedId) {
-      map.flyTo({ center: selected.getLngLat(), zoom: Math.max(map.getZoom(), FOCUS_ZOOM), duration: 800 })
-    }
-    flownToRef.current = selected ? selectedId : null
-  }, [markers, selectedId])
-
-  // Keep the dashed line in sync with the `line` prop.
-  const lineKey = line ? JSON.stringify(line) : ''
-  useEffect(() => {
-    const map = mapRef.current
-    if (!map) return
-
-    const apply = () => {
-      const data: Parameters<maplibregl.GeoJSONSource['setData']>[0] = {
-        type: 'FeatureCollection',
-        features: lineKey
-          ? [{ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: JSON.parse(lineKey) } }]
-          : [],
-      }
-      const source = map.getSource('route-line') as maplibregl.GeoJSONSource | undefined
-      if (source) {
-        source.setData(data)
-        return
-      }
-      map.addSource('route-line', { type: 'geojson', data })
-      map.addLayer({
-        id: 'route-line',
-        type: 'line',
-        source: 'route-line',
-        paint: {
-          'line-color': getComputedStyle(map.getContainer()).getPropertyValue('--terracotta-ink').trim(),
-          'line-width': 3,
-          'line-dasharray': [2, 2],
-        },
-      })
-    }
-
-    // getStyle() is only defined once the style has loaded; until then wait for the first load.
-    if (map.getStyle()) apply()
-    else map.once('load', apply)
+    marker.append(new libraries.marker.PinElement({ background: pinColor(undefined, '--map-selected') }))
+    picker.current = marker
+    const drag = marker.addListener('dragend', (event: google.maps.MapMouseEvent) => {
+      if (event.latLng) callbacks.current.onPinChange?.(event.latLng.lat(), event.latLng.lng())
+    })
     return () => {
-      map.off('load', apply)
+      drag.remove()
+      marker.map = null
+      picker.current = null
     }
-  }, [lineKey])
+  }, [runtime, picking])
 
-  // Keep the picker pin in sync with the `pin` prop.
-  const pinLat = pin?.latitude
-  const pinLng = pin?.longitude
   useEffect(() => {
-    const map = mapRef.current
-    if (!map) return
-
-    if (pinLat === undefined || pinLng === undefined) {
-      pinMarkerRef.current?.remove()
-      pinMarkerRef.current = null
+    if (!runtime || !picker.current) return
+    const marker = picker.current
+    if (!pin) {
+      marker.map = null
       return
     }
+    const position = positionFor(pin)
+    marker.position = position
+    marker.map = runtime.map
+    if (!runtime.map.getBounds()?.contains(position)) runtime.map.panTo(position)
+  }, [runtime, pin, picking])
 
-    let marker = pinMarkerRef.current
-    if (!marker) {
-      const el = createPinElement('Selected location')
-      setPinSelected(el, true)
-      marker = new maplibregl.Marker({ element: el, anchor: 'bottom', draggable: Boolean(onPinChangeRef.current) })
-      const dragged = marker
-      marker.on('dragend', () => {
-        const { lat, lng } = dragged.getLngLat()
-        onPinChangeRef.current?.(lat, lng)
-      })
-      // maplibre needs a position before the marker is added to the map.
-      marker.setLngLat([pinLng, pinLat]).addTo(map)
-      pinMarkerRef.current = marker
-    }
-    marker.setLngLat([pinLng, pinLat])
-    if (!map.getBounds().contains([pinLng, pinLat])) map.easeTo({ center: [pinLng, pinLat] })
-  }, [pinLat, pinLng])
+  const path = useMemo(() => line?.map(([lng, lat]) => ({ lat, lng })), [line])
+  useEffect(() => {
+    if (!runtime || !path || path.length < 2) return
+    const color = pinColor(undefined, '--terracotta-ink')
+    const route = new runtime.libraries.maps.Polyline({
+      map: runtime.map, path, strokeOpacity: 0, clickable: false,
+      icons: [{ icon: { path: 'M 0,-1 0,1', strokeColor: color, strokeOpacity: 1, strokeWeight: 3, scale: 2 }, repeat: '14px' }],
+    })
+    return () => route.setMap(null)
+  }, [runtime, path])
 
-  return <div ref={containerRef} className="map-view" style={{ height }} role="region" aria-label={label} />
+  return (
+    <div className="map-view" style={{ height, position: 'relative' }} role="region" aria-label={label}>
+      <div ref={container} style={{ height: '100%' }} />
+      {error && <p role="alert" style={{ position: 'absolute', inset: '12px 16px auto' }}>{error}</p>}
+    </div>
+  )
 }
