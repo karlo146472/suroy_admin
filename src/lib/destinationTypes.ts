@@ -13,6 +13,8 @@ export interface ExpenseItem {
 /** Derived from the `featured` flag on the destinations table. */
 export type DestinationStatus = 'Featured' | 'Standard'
 
+export const isStayCategory = (category: string) => category.toLowerCase() === 'stay'
+
 export interface DestinationRecord {
   id: number
   name: string

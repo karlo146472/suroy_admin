@@ -17,7 +17,7 @@ import {
   type Column,
   useToast,
 } from '../components/ui'
-import type { DestinationRecord } from '../lib/destinationTypes'
+import { isStayCategory, type DestinationRecord } from '../lib/destinationTypes'
 import { SANTO_TOMAS_CENTER } from '../lib/mapDefaults'
 import { useDestinationOptions } from '../hooks/useDestinationOptions'
 import { recordFromValues, valuesFromRecord } from '../lib/destinationForm'
@@ -133,7 +133,7 @@ export default function Destinations() {
     { key: 'name', header: 'Destination', render: (d) => <strong>{d.name}</strong> },
     { key: 'category', header: 'Category' },
     { key: 'barangay', header: 'Location', render: (d) => `${d.barangay}, Santo Tomas` },
-    { key: 'entranceFee', header: 'Entrance Fee', render: (d) => formatFee(d.entranceFee) },
+    { key: 'entranceFee', header: 'Entrance Fee', render: (d) => isStayCategory(d.category) ? '—' : formatFee(d.entranceFee) },
     { key: 'operatingHours', header: 'Hours' },
     { key: 'status', header: 'Status', render: (d) => <StatusCell status={d.status} /> },
     {
@@ -297,7 +297,7 @@ export default function Destinations() {
                 </span>
                 <div className="record-card__row">
                   <span>{d.category}</span>
-                  <span>{formatFee(d.entranceFee)}</span>
+                  {!isStayCategory(d.category) && <span>{formatFee(d.entranceFee)}</span>}
                 </div>
                 <div className="record-card__row">
                   <span className="record-card__meta">{d.operatingHours}</span>

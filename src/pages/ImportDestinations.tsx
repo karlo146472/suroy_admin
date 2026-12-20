@@ -149,7 +149,8 @@ export default function ImportDestinations() {
           <details>
             <summary>Column and cell formats</summary>
             <ul>
-              <li>Required columns are <code>name</code>, <code>category</code>, <code>description</code>, <code>barangay</code>, <code>latitude</code>, <code>longitude</code>, <code>entrance_fee</code>, and <code>operating_hours</code>. Enter <code>0</code> for free admission.</li>
+              <li>Required columns are <code>name</code>, <code>category</code>, <code>description</code>, <code>barangay</code>, <code>latitude</code>, <code>longitude</code>, and <code>operating_hours</code>.</li>
+              <li>Fill in <code>entrance_fee</code> for categories other than Stay. Enter <code>0</code> for free admission.</li>
               <li>Use a category from Suroy and coordinates within Santo Tomas. Format phone numbers as text in Excel to keep leading zeroes.</li>
               <li>Separate activities and facilities with <code>|</code>, as in <code>Hiking|Camping</code>. Use <code>Standard</code> or <code>Featured</code> for status and a direct image link for <code>image_url</code>.</li>
               <li>For expenses, enter a JSON array in one cell, such as <code>{'[{"type":"Guide","amount":300,"charge_basis":"per_group","description":"Guide fee"}]'}</code>. Leave optional columns blank when unused.</li>

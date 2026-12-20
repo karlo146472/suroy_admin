@@ -4,7 +4,6 @@ import { Link } from 'react-router-dom'
 import { SANTO_TOMAS_CENTER } from '../../lib/mapDefaults'
 import {
   EXPENSE_TYPES,
-  PRICED_ON_SITE_CATEGORIES,
   ALLOWED_IMAGE_TYPES,
   MAX_IMAGE_BYTES,
   STATUS_OPTIONS,
@@ -14,6 +13,7 @@ import {
   type DestinationFormValues,
   type ExpenseValues,
 } from '../../lib/destinationForm'
+import { isStayCategory } from '../../lib/destinationTypes'
 import { OUTSIDE_SANTO_TOMAS_MESSAGE, SANTO_TOMAS_BOUNDARY } from '../../lib/santoTomasBoundary'
 import { FormField, LoadingState } from '../ui'
 
@@ -187,6 +187,9 @@ export default function DestinationForm({
   const [touched, setTouched] = useState<Partial<Record<keyof DestinationFormValues, boolean>>>({})
   const [submitted, setSubmitted] = useState(false)
   const [saving, setSaving] = useState(false)
+  const isStay = isStayCategory(values.category)
+  const needsRoomPrice = isStay || values.category === 'Accommodation'
+  const needsMealPrice = values.category.toLowerCase() === 'food'
 
   // The database categories, plus the destination's current one in case it is no longer listed.
   const [categoryNames] = useState(() => {
@@ -356,9 +359,11 @@ export default function DestinationForm({
       <section className="form-card">
         <h2 className="form-card__title">Visit Details</h2>
         <div className="form-grid">
-          <FormField label="Entrance fee (PHP)" required error={errorFor('entranceFee')} hint="Enter 0 if free.">
-            {(c) => <input {...c} className="input" type="text" inputMode="decimal" {...textProps('entranceFee')} />}
-          </FormField>
+          {!isStay && (
+            <FormField label="Entrance fee (PHP)" required error={errorFor('entranceFee')} hint="Enter 0 if free.">
+              {(c) => <input {...c} className="input" type="text" inputMode="decimal" {...textProps('entranceFee')} />}
+            </FormField>
+          )}
           <FormField label="Opening hours" required error={errorFor('operatingHours')}>
             {(c) => (
               <input
@@ -384,10 +389,9 @@ export default function DestinationForm({
         <p className="form-card__desc">
           Choose a suggested category or type your own. Leave the amount blank when it is unknown.
         </p>
-        {PRICED_ON_SITE_CATEGORIES.includes(values.category) && values.expenses.length === 0 && (
+        {(needsRoomPrice || needsMealPrice) && values.expenses.length === 0 && (
           <div className="notice notice--info" role="status">
-            Add a {values.category === 'Accommodation' ? 'Room' : 'Meal'} price. Until then this place stays out of
-            budget results, because its real cost is not known.
+            Add a {needsRoomPrice ? 'Room' : 'Meal'} price so visitors can estimate their costs.
           </div>
         )}
         {values.expenses.length > 0 && (

@@ -13,7 +13,7 @@ type Header = (typeof destinationImportHeaders)[number]
 type DestinationInput = ReturnType<typeof recordFromValues>
 
 const requiredHeaders: Header[] = [
-  'name', 'category', 'description', 'barangay', 'latitude', 'longitude', 'entrance_fee', 'operating_hours',
+  'name', 'category', 'description', 'barangay', 'latitude', 'longitude', 'operating_hours',
 ]
 const headerAliases = new Map<string, Header>([
   ['destination_name', 'name'], ['category_name', 'category'], ['opening_hours', 'operating_hours'],

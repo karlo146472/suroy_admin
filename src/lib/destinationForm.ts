@@ -1,4 +1,4 @@
-import { EXPENSE_TYPES, type DestinationRecord, type DestinationStatus, type ExpenseItem } from './destinationTypes'
+import { EXPENSE_TYPES, isStayCategory, type DestinationRecord, type DestinationStatus, type ExpenseItem } from './destinationTypes'
 import { ALLOWED_IMAGE_TYPES, MAX_IMAGE_BYTES } from './destinationImages'
 import { isInsideSantoTomas } from './santoTomasBoundary'
 
@@ -37,9 +37,6 @@ export interface ExpenseValues {
   chargeBasis: ExpenseItem['chargeBasis']
   description: string
 }
-
-/** Categories whose real cost is mostly a room or a meal, so they should have at least one cost row. */
-export const PRICED_ON_SITE_CATEGORIES = ['Accommodation', 'Food']
 
 export interface DestinationFormValues {
   name: string
@@ -117,7 +114,7 @@ export function recordFromValues(values: DestinationFormValues): Omit<Destinatio
     barangay: values.barangay.trim(),
     latitude: Number(values.latitude),
     longitude: Number(values.longitude),
-    entranceFee: Number(values.entranceFee),
+    entranceFee: isStayCategory(values.category) ? 0 : Number(values.entranceFee),
     operatingHours: values.operatingHours.trim(),
     contactInformation: values.contact.trim() || undefined,
     activities: values.activities,
@@ -211,11 +208,13 @@ export function validateDestination(
     errors.longitude = 'Outside Santo Tomas.'
   }
 
-  const fee = parseNumber(values.entranceFee)
-  if (values.entranceFee.trim() === '') errors.entranceFee = 'Enter the fee, or 0 if free.'
-  else if (Number.isNaN(fee)) errors.entranceFee = 'Entrance fee must be a number.'
-  else if (fee < 0) errors.entranceFee = 'Entrance fee cannot be negative.'
-  else if (fee > 100000) errors.entranceFee = 'Entrance fee looks too high.'
+  if (!isStayCategory(values.category)) {
+    const fee = parseNumber(values.entranceFee)
+    if (values.entranceFee.trim() === '') errors.entranceFee = 'Enter the fee, or 0 if free.'
+    else if (Number.isNaN(fee)) errors.entranceFee = 'Entrance fee must be a number.'
+    else if (fee < 0) errors.entranceFee = 'Entrance fee cannot be negative.'
+    else if (fee > 100000) errors.entranceFee = 'Entrance fee looks too high.'
+  }
 
   const hours = values.operatingHours.trim()
   if (!hours) errors.operatingHours = 'Enter the opening hours, e.g. 8:00 AM - 5:00 PM.'
