@@ -20,7 +20,6 @@
     "read-excel-file": "^9.3.26"
   },
   "devDependencies": {
-    "@types/google.maps": "^3.67.1",
     "@types/node": "^24.13.3",
     "@types/papaparse": "^5.5.2",
     "@types/react": "^19.2.18",
