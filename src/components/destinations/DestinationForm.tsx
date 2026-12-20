@@ -1,5 +1,5 @@
-import { ImagePlus, Plus, X } from 'lucide-react'
-import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
+import { ChevronDown, ImagePlus, Plus, X } from 'lucide-react'
+import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState, type ChangeEvent, type FormEvent, type KeyboardEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { SANTO_TOMAS_CENTER } from '../../lib/mapDefaults'
 import {
@@ -75,6 +75,99 @@ function CheckboxGroup({
         ))}
       </div>
     </fieldset>
+  )
+}
+
+function CostCategoryInput({ label, value, onChange, onBlur }: {
+  label: string
+  value: string
+  onChange: (value: string) => void
+  onBlur: () => void
+}) {
+  const inputRef = useRef<HTMLInputElement>(null)
+  const listId = useId()
+  const [activeIndex, setActiveIndex] = useState<number | null>(null)
+  const isOpen = activeIndex !== null
+
+  const selectCategory = (category: string) => {
+    onChange(category)
+    setActiveIndex(null)
+  }
+
+  const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.nativeEvent.isComposing) return
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault()
+      const lastIndex = EXPENSE_TYPES.length - 1
+      setActiveIndex((current) => {
+        if (event.key === 'ArrowDown') return Math.min((current ?? -1) + 1, lastIndex)
+        if (current === null || current < 0) return lastIndex
+        return Math.max(current - 1, 0)
+      })
+    } else if (event.key === 'Enter' && activeIndex !== null && activeIndex >= 0) {
+      event.preventDefault()
+      selectCategory(EXPENSE_TYPES[activeIndex])
+    } else if (event.key === 'Escape' && isOpen) {
+      event.preventDefault()
+      event.stopPropagation()
+      setActiveIndex(null)
+    }
+  }
+
+  return (
+    <div className="cost-category">
+      <input
+        ref={inputRef}
+        className="input cost-category__input"
+        type="text"
+        role="combobox"
+        placeholder="Cost category"
+        aria-label={label}
+        aria-expanded={isOpen}
+        aria-controls={listId}
+        aria-activedescendant={activeIndex !== null && activeIndex >= 0 ? `${listId}-${activeIndex}` : undefined}
+        required
+        value={value}
+        onChange={(event) => {
+          onChange(event.target.value)
+          setActiveIndex(null)
+        }}
+        onBlur={() => {
+          setActiveIndex(null)
+          onBlur()
+        }}
+        onKeyDown={handleKeyDown}
+      />
+      <button
+        className="cost-category__toggle"
+        type="button"
+        tabIndex={-1}
+        aria-label={`Show options for ${label.toLowerCase()}`}
+        aria-expanded={isOpen}
+        aria-controls={listId}
+        onMouseDown={(event) => event.preventDefault()}
+        onClick={() => {
+          inputRef.current?.focus()
+          setActiveIndex(isOpen ? null : -1)
+        }}
+      >
+        <ChevronDown size={16} aria-hidden="true" />
+      </button>
+      <ul id={listId} className="cost-category__options" role="listbox" aria-label={label} hidden={!isOpen}>
+        {EXPENSE_TYPES.map((category, index) => (
+          <li
+            id={`${listId}-${index}`}
+            key={category}
+            role="option"
+            aria-selected={index === activeIndex}
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => selectCategory(category)}
+          >
+            {category}
+          </li>
+        ))}
+      </ul>
+    </div>
   )
 }
 
@@ -289,7 +382,7 @@ export default function DestinationForm({
       <section className="form-card">
         <h2 className="form-card__title">Costs at the place</h2>
         <p className="form-card__desc">
-          Typical costs such as meals, rooms and activities. Leave the amount blank when it is unknown.
+          Choose a suggested category or type your own. Leave the amount blank when it is unknown.
         </p>
         {PRICED_ON_SITE_CATEGORIES.includes(values.category) && values.expenses.length === 0 && (
           <div className="notice notice--info" role="status">
@@ -301,18 +394,12 @@ export default function DestinationForm({
           <div className="expense-list">
             {values.expenses.map((expense, index) => (
               <div key={index} className="expense-row">
-                <select
-                  className="input"
-                  aria-label={`Cost ${index + 1} type`}
+                <CostCategoryInput
+                  label={`Cost ${index + 1} category`}
                   value={expense.type}
-                  onChange={(e) => setExpense(index, { type: e.target.value as ExpenseValues['type'] })}
-                >
-                  {[...new Set([...EXPENSE_TYPES, expense.type])].map((type) => (
-                    <option key={type} value={type}>
-                      {type}
-                    </option>
-                  ))}
-                </select>
+                  onChange={(type) => setExpense(index, { type })}
+                  onBlur={() => markTouched('expenses')}
+                />
                 <input
                   className="input"
                   type="text"
@@ -363,7 +450,7 @@ export default function DestinationForm({
           <button
             type="button"
             className="btn btn--small"
-            onClick={() => set('expenses', [...values.expenses, { type: 'Meal', amount: '', chargeBasis: 'per_person', description: '' }])}
+            onClick={() => set('expenses', [...values.expenses, { type: '', amount: '', chargeBasis: 'per_person', description: '' }])}
           >
             <Plus size={14} /> Add cost
           </button>

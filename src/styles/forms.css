@@ -144,6 +144,55 @@ textarea.input {
   align-items: center;
 }
 
+.cost-category {
+  position: relative;
+  min-width: 0;
+}
+
+.cost-category__input {
+  padding-inline-end: var(--control-height);
+}
+
+.cost-category__toggle {
+  position: absolute;
+  inset-block: 1px;
+  inset-inline-end: 1px;
+  width: calc(var(--control-height) - 2px);
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  cursor: pointer;
+}
+
+.cost-category__options {
+  position: absolute;
+  z-index: 1;
+  inset-block-start: 100%;
+  inset-inline-start: 0;
+  min-width: 100%;
+  margin: var(--space-xs) 0 0;
+  padding: var(--space-xs);
+  list-style: none;
+  background: var(--surface);
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-sm);
+}
+
+.cost-category__options [role='option'] {
+  padding: var(--space-xs) var(--space-sm);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.cost-category__toggle:hover,
+.cost-category__options [role='option']:hover,
+.cost-category__options [aria-selected='true'] {
+  background: var(--soft);
+}
+
 @container (max-width: 640px) {
   .expense-row {
     grid-template-columns: repeat(2, minmax(0, 1fr));

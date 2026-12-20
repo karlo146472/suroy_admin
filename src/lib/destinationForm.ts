@@ -124,7 +124,7 @@ export function recordFromValues(values: DestinationFormValues): Omit<Destinatio
     facilities: values.facilities,
     status: values.status,
     expenses: values.expenses.map((expense) => ({
-      type: expense.type,
+      type: expense.type.trim(),
       amount: expense.amount.trim() ? Number(expense.amount) : null,
       chargeBasis: expense.chargeBasis,
       description: expense.description.trim(),
@@ -229,6 +229,10 @@ export function validateDestination(
   }
 
   for (const [index, expense] of values.expenses.entries()) {
+    if (!expense.type.trim()) {
+      errors.expenses = `Cost ${index + 1}: enter a category.`
+      break
+    }
     const amount = parseNumber(expense.amount)
     if (expense.amount.trim() !== '' && (!Number.isFinite(amount) || amount < 0)) {
       errors.expenses = `Cost ${index + 1}: enter a nonnegative amount or leave it blank if unknown.`
