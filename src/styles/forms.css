@@ -131,7 +131,7 @@ textarea.input {
   background: var(--soft);
 }
 
-/* One row in "Costs at the place": type, amount, note, remove. */
+/* A row in the destination costs form. */
 .expense-list {
   display: grid;
   gap: var(--space-sm);

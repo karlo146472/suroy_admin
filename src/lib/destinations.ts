@@ -1,4 +1,4 @@
-import type { DestinationRecord } from './destinationTypes'
+import type { DestinationRecord, ExpenseItem } from './destinationTypes'
 import { removeDestinationImage, uploadDestinationImage } from './destinationImages'
 import { supabase } from './supabase'
 
@@ -17,7 +17,13 @@ interface DestinationRow {
   image_url: string | null
   categories: { category_name: string } | null
   destination_activities: { activities: { activity_name: string } | null }[]
-  destination_expenses: { expense_type: string | null; estimated_amount_php: string | number | null; charge_basis: 'per_person' | 'per_group' | null; description: string | null }[]
+  destination_expenses: {
+    expense_type: string | null
+    estimated_amount_php: string | number | null
+    charge_basis: ExpenseItem['chargeBasis']
+    pax_count: number | null
+    description: string | null
+  }[]
 }
 
 const isName = (name: string | undefined): name is string => Boolean(name)
@@ -43,6 +49,7 @@ function toRecord(row: DestinationRow, facilities: string[]): ListedDestination 
       type: expense.expense_type ?? 'Other',
       amount: expense.estimated_amount_php === null ? null : Number(expense.estimated_amount_php),
       chargeBasis: expense.charge_basis,
+      paxCount: expense.pax_count,
       description: expense.description ?? '',
     })),
     contactInformation: row.contact_information ?? undefined,
@@ -71,7 +78,7 @@ export async function fetchDestinations(): Promise<ListedDestination[]> {
        contact_information, latitude, longitude, featured, is_popular, image_url,
        categories ( category_name ),
        destination_activities ( activities ( activity_name ) ),
-       destination_expenses ( expense_type, estimated_amount_php, charge_basis, description )`,
+       destination_expenses ( expense_type, estimated_amount_php, charge_basis, pax_count, description )`,
     )
     .order('destination_id', { ascending: false }),
     fetchFacilityLinks(),
@@ -137,7 +144,7 @@ async function saveDestination(id: number | null, input: DestinationInput, newIm
   if (!category.data) throw new Error('Choose a category that still exists.')
 
   const imageUrl = newImage ? await uploadDestinationImage(newImage) : input.imageUrl
-  const { data, error } = await supabase.rpc('suroy_admin_save_destination', {
+  const { data, error } = await supabase.rpc('suroy_admin_save_destination_with_pax', {
     p_id: id,
     p_record: columnsFrom({ ...input, imageUrl }, category.data.category_id),
     p_activities: input.activities ?? [],
@@ -146,13 +153,14 @@ async function saveDestination(id: number | null, input: DestinationInput, newIm
       expense_type: expense.type,
       estimated_amount_php: expense.amount,
       charge_basis: expense.chargeBasis,
+      pax_count: expense.paxCount,
       description: expense.description || null,
     })),
   })
   if (error) {
     // A database error rolls the changes back. A failed network response may have committed.
     if (newImage && error.code) await removeDestinationImage(imageUrl)
-    if (error.code === 'PGRST202') throw new Error('Run the Admin dashboard migration in Supabase before saving destinations.')
+    if (error.code === 'PGRST202') throw new Error('Run the destination pax migration in Supabase before saving destinations.')
     throw error
   }
   return { id: data as number, imageUrl }

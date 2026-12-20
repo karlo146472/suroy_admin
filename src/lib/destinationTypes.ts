@@ -7,6 +7,7 @@ export interface ExpenseItem {
   type: string
   amount: number | null
   chargeBasis: 'per_person' | 'per_group' | null
+  paxCount: number | null
   description: string
 }
 

@@ -30,11 +30,13 @@ export { ALLOWED_IMAGE_TYPES, MAX_IMAGE_BYTES }
 
 export { EXPENSE_TYPES }
 
-/** One cost row in the form. The amount is text while it is being typed. */
+/** One cost row in the form. Numeric inputs are text while being typed. */
 export interface ExpenseValues {
   type: string
   amount: string
   chargeBasis: ExpenseItem['chargeBasis']
+  /** Null represents an older cost with an unspecified group size. */
+  pax: string | null
   description: string
 }
 
@@ -51,7 +53,7 @@ export interface DestinationFormValues {
   activities: string[]
   facilities: string[]
   status: DestinationStatus
-  /** Typical on-site costs per person (a meal, a room, an activity). */
+  /** Typical on-site costs for a person or group (a meal, a room, an activity). */
   expenses: ExpenseValues[]
   /** A photo chosen in this form, not yet uploaded. */
   image: File | null
@@ -79,6 +81,19 @@ export const emptyDestinationForm: DestinationFormValues = {
   imageUrl: null,
 }
 
+export function formatExpensePax(count: number | null, chargeBasis: ExpenseItem['chargeBasis']): string | null {
+  const savedCount = count ?? (chargeBasis === 'per_person' ? 1 : null)
+  return savedCount === null ? null : `${savedCount} pax`
+}
+
+export function readPaxCount(value: string | null): number | null {
+  const match = value?.trim().match(/^(\d+)(?:\s*pax)?$/i)
+  if (!match) return null
+
+  const count = Number(match[1])
+  return count > 0 && count <= 2_147_483_647 ? count : null
+}
+
 /** Pre-fills the form from an existing destination (used by Edit). */
 export function valuesFromRecord(record: DestinationRecord): DestinationFormValues {
   return {
@@ -98,6 +113,7 @@ export function valuesFromRecord(record: DestinationRecord): DestinationFormValu
       type: expense.type,
       amount: expense.amount === null ? '' : String(expense.amount),
       chargeBasis: expense.chargeBasis,
+      pax: formatExpensePax(expense.paxCount, expense.chargeBasis),
       description: expense.description,
     })),
     image: null,
@@ -120,12 +136,17 @@ export function recordFromValues(values: DestinationFormValues): Omit<Destinatio
     activities: values.activities,
     facilities: values.facilities,
     status: values.status,
-    expenses: values.expenses.map((expense) => ({
-      type: expense.type.trim(),
-      amount: expense.amount.trim() ? Number(expense.amount) : null,
-      chargeBasis: expense.chargeBasis,
-      description: expense.description.trim(),
-    })),
+    expenses: values.expenses.map((expense) => {
+      const paxCount = readPaxCount(expense.pax)
+      const chargeBasis = paxCount === null ? expense.chargeBasis : paxCount === 1 ? 'per_person' : 'per_group'
+      return {
+        type: expense.type.trim(),
+        amount: expense.amount.trim() ? Number(expense.amount) : null,
+        chargeBasis,
+        paxCount,
+        description: expense.description.trim(),
+      }
+    }),
     imageUrl: values.imageUrl ?? undefined,
   }
 }
@@ -239,6 +260,10 @@ export function validateDestination(
     }
     if (amount > 100000) {
       errors.expenses = `Cost ${index + 1}: the amount looks too high.`
+      break
+    }
+    if (expense.pax !== null && readPaxCount(expense.pax) === null) {
+      errors.expenses = `Cost ${index + 1}: enter a valid whole number of pax greater than zero.`
       break
     }
     if (expense.description.trim().length > 80) {

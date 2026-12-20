@@ -153,7 +153,7 @@ export default function ImportDestinations() {
               <li>Fill in <code>entrance_fee</code> for categories other than Stay. Enter <code>0</code> for free admission.</li>
               <li>Use a category from Suroy and coordinates within Santo Tomas. Format phone numbers as text in Excel to keep leading zeroes.</li>
               <li>Separate activities and facilities with <code>|</code>, as in <code>Hiking|Camping</code>. Use <code>Standard</code> or <code>Featured</code> for status and a direct image link for <code>image_url</code>.</li>
-              <li>For expenses, enter a JSON array in one cell, such as <code>{'[{"type":"Guide","amount":300,"charge_basis":"per_group","description":"Guide fee"}]'}</code>. Leave optional columns blank when unused.</li>
+              <li>For expenses, enter a JSON array in one cell, such as <code>{'[{"type":"Guide","amount":300,"pax_count":5,"description":"Guide fee"}]'}</code>. Leave optional columns blank when unused.</li>
             </ul>
           </details>
           {fileName && <p><strong>{fileName}</strong></p>}

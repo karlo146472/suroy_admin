@@ -9,6 +9,7 @@ import {
   STATUS_OPTIONS,
   isOutsideSantoTomas,
   parseLocation,
+  readPaxCount,
   validateDestination,
   type DestinationFormValues,
   type ExpenseValues,
@@ -78,10 +79,24 @@ function CheckboxGroup({
   )
 }
 
-function CostCategoryInput({ label, value, onChange, onBlur }: {
+const COST_CATEGORY_OPTIONS = EXPENSE_TYPES.map((value) => ({ value, label: value }))
+const PAX_OPTIONS = [
+  { value: '1 pax', label: '1 pax (Per person)' },
+  { value: '2 pax', label: '2 pax (Partner)' },
+  { value: '5 pax', label: '5 pax' },
+  { value: '10 pax', label: '10 pax' },
+  { value: '20 pax', label: '20 pax' },
+]
+
+function ExpenseComboBox({ label, placeholder, options, value, numeric, required, onChange, onFocus, onBlur }: {
   label: string
+  placeholder: string
+  options: readonly { value: string; label: string }[]
   value: string
+  numeric?: boolean
+  required?: boolean
   onChange: (value: string) => void
+  onFocus?: () => void
   onBlur: () => void
 }) {
   const inputRef = useRef<HTMLInputElement>(null)
@@ -89,8 +104,8 @@ function CostCategoryInput({ label, value, onChange, onBlur }: {
   const [activeIndex, setActiveIndex] = useState<number | null>(null)
   const isOpen = activeIndex !== null
 
-  const selectCategory = (category: string) => {
-    onChange(category)
+  const selectOption = (value: string) => {
+    onChange(value)
     setActiveIndex(null)
   }
 
@@ -98,7 +113,7 @@ function CostCategoryInput({ label, value, onChange, onBlur }: {
     if (event.nativeEvent.isComposing) return
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault()
-      const lastIndex = EXPENSE_TYPES.length - 1
+      const lastIndex = options.length - 1
       setActiveIndex((current) => {
         if (event.key === 'ArrowDown') return Math.min((current ?? -1) + 1, lastIndex)
         if (current === null || current < 0) return lastIndex
@@ -106,7 +121,7 @@ function CostCategoryInput({ label, value, onChange, onBlur }: {
       })
     } else if (event.key === 'Enter' && activeIndex !== null && activeIndex >= 0) {
       event.preventDefault()
-      selectCategory(EXPENSE_TYPES[activeIndex])
+      selectOption(options[activeIndex].value)
     } else if (event.key === 'Escape' && isOpen) {
       event.preventDefault()
       event.stopPropagation()
@@ -120,14 +135,16 @@ function CostCategoryInput({ label, value, onChange, onBlur }: {
         ref={inputRef}
         className="input cost-category__input"
         type="text"
+        inputMode={numeric ? 'numeric' : undefined}
         role="combobox"
-        placeholder="Cost category"
+        placeholder={placeholder}
         aria-label={label}
         aria-expanded={isOpen}
         aria-controls={listId}
         aria-activedescendant={activeIndex !== null && activeIndex >= 0 ? `${listId}-${activeIndex}` : undefined}
-        required
+        required={required}
         value={value}
+        onFocus={onFocus}
         onChange={(event) => {
           onChange(event.target.value)
           setActiveIndex(null)
@@ -154,16 +171,16 @@ function CostCategoryInput({ label, value, onChange, onBlur }: {
         <ChevronDown size={16} aria-hidden="true" />
       </button>
       <ul id={listId} className="cost-category__options" role="listbox" aria-label={label} hidden={!isOpen}>
-        {EXPENSE_TYPES.map((category, index) => (
+        {options.map((option, index) => (
           <li
             id={`${listId}-${index}`}
-            key={category}
+            key={option.value}
             role="option"
             aria-selected={index === activeIndex}
             onMouseDown={(event) => event.preventDefault()}
-            onClick={() => selectCategory(category)}
+            onClick={() => selectOption(option.value)}
           >
-            {category}
+            {option.label}
           </li>
         ))}
       </ul>
@@ -398,8 +415,11 @@ export default function DestinationForm({
           <div className="expense-list">
             {values.expenses.map((expense, index) => (
               <div key={index} className="expense-row">
-                <CostCategoryInput
+                <ExpenseComboBox
                   label={`Cost ${index + 1} category`}
+                  placeholder="Cost category"
+                  options={COST_CATEGORY_OPTIONS}
+                  required
                   value={expense.type}
                   onChange={(type) => setExpense(index, { type })}
                   onBlur={() => markTouched('expenses')}
@@ -414,16 +434,24 @@ export default function DestinationForm({
                   onChange={(e) => setExpense(index, { amount: e.target.value })}
                   onBlur={() => markTouched('expenses')}
                 />
-                <select
-                  className="input"
-                  aria-label={'Cost ' + (index + 1) + ' charge basis'}
-                  value={expense.chargeBasis ?? ''}
-                  onChange={(e) => setExpense(index, { chargeBasis: (e.target.value || null) as ExpenseValues['chargeBasis'] })}
-                >
-                  <option value="">Basis unknown</option>
-                  <option value="per_person">Per person</option>
-                  <option value="per_group">Per group</option>
-                </select>
+                <ExpenseComboBox
+                  label={`Cost ${index + 1} pax`}
+                  placeholder={expense.pax === null ? 'Pax unspecified' : 'Pax'}
+                  options={PAX_OPTIONS}
+                  numeric
+                  value={expense.pax ?? ''}
+                  onChange={(pax) => setExpense(index, { pax })}
+                  onFocus={() => {
+                    if (expense.pax?.endsWith(' pax')) {
+                      setExpense(index, { pax: expense.pax.slice(0, -4) })
+                    }
+                  }}
+                  onBlur={() => {
+                    const count = readPaxCount(expense.pax)
+                    if (count !== null) setExpense(index, { pax: `${count} pax` })
+                    markTouched('expenses')
+                  }}
+                />
                 <input
                   className="input"
                   type="text"
@@ -454,7 +482,7 @@ export default function DestinationForm({
           <button
             type="button"
             className="btn btn--small"
-            onClick={() => set('expenses', [...values.expenses, { type: '', amount: '', chargeBasis: 'per_person', description: '' }])}
+            onClick={() => set('expenses', [...values.expenses, { type: '', amount: '', chargeBasis: 'per_person', pax: '1 pax', description: '' }])}
           >
             <Plus size={14} /> Add cost
           </button>

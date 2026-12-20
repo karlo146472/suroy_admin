@@ -1,5 +1,5 @@
 import Papa from 'papaparse'
-import { emptyDestinationForm, recordFromValues, validateDestination, type ExpenseValues } from './destinationForm'
+import { emptyDestinationForm, formatExpensePax, recordFromValues, validateDestination, type ExpenseValues } from './destinationForm'
 
 export const maxImportRows = 500
 export const maxImportSizeMb = 5
@@ -99,8 +99,8 @@ function readExpenses(source: string): ExpenseValues[] {
     const label = 'Expense ' + (index + 1) + ': '
     if (!entry || typeof entry !== 'object' || Array.isArray(entry)) throw new Error(label + 'enter a cost object.')
     const cost = entry as Record<string, unknown>
-    if (Object.keys(cost).some((key) => !['type', 'amount', 'charge_basis', 'description'].includes(key))) {
-      throw new Error(label + 'use type, amount, charge_basis, and description.')
+    if (Object.keys(cost).some((key) => !['type', 'amount', 'charge_basis', 'pax_count', 'description'].includes(key))) {
+      throw new Error(label + 'use type, amount, charge_basis, pax_count, and description.')
     }
     if (typeof cost.type !== 'string' || !cost.type.trim()) throw new Error(label + 'enter a cost type.')
     const amount = cost.amount
@@ -111,10 +111,21 @@ function readExpenses(source: string): ExpenseValues[] {
     if (basis != null && basis !== 'per_person' && basis !== 'per_group') {
       throw new Error(label + 'charge_basis must be per_person, per_group, or null.')
     }
+    const paxCount = cost.pax_count ?? null
+    if (paxCount !== null && (typeof paxCount !== 'number' || !Number.isInteger(paxCount) || paxCount < 1 || paxCount > 2_147_483_647)) {
+      throw new Error(label + 'pax_count must be a positive whole number.')
+    }
     if (cost.description != null && typeof cost.description !== 'string') {
       throw new Error(label + 'description must be text.')
     }
-    return { type: cost.type.trim(), amount: text(amount), chargeBasis: basis ?? null, description: text(cost.description) }
+    const chargeBasis = basis ?? null
+    return {
+      type: cost.type.trim(),
+      amount: text(amount),
+      chargeBasis,
+      pax: formatExpensePax(paxCount, chargeBasis),
+      description: text(cost.description),
+    }
   })
 }
 
