@@ -1,3 +1,4 @@
+import Announcements from '../components/dashboard/Announcements'
 import { displayName } from '../lib/destinationDisplay'
 import { Bus, MapPinned, Users } from 'lucide-react'
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
@@ -79,6 +80,7 @@ export default function Dashboard() {
   return (
     <>
       <PageHeader title="Dashboard" description="Overview of SUROY tourism data." />
+      <Announcements />
       <div className="stat-grid">
         <StatCard label="Total Destinations" value={data.counts.destinations} icon={MapPinned} />
         <StatCard label="Transportation Routes" value={data.counts.routes} icon={Bus} />
